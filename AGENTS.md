@@ -1,0 +1,22 @@
+# Prism Cascade - AGENTS.md
+
+Repo-specific contract for **Prism Cascade** (`com.happypuppy.prismcascade`). Workspace rules in [../AGENTS.md](../AGENTS.md) also apply.
+
+## Identity
+- **Package ID:** `com.happypuppy.prismcascade` (`cicd/apps.json` alias: `prismcascade`)
+- **Stack:** libGDX `1.14.2` (Kotlin), multi-module `:core` (JVM 11) + `:app` (JVM 17, `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`) + `:ios` (MobiVM/RoboVM `3.0.2`, JVM 11)
+- **Viewport & Orientation:** `portrait`, `ExtendViewport(540f, 960f)` Y-up, zero `INTERNET` permission
+
+## Architecture & Invariants
+- `:core` MUST have zero `android.*`, `androidx.*`, and `BuildConfig` imports.
+- `core/src/main/kotlin/com/happypuppy/prismcascade/sim/` MUST have zero `com.badlogic.gdx.*` imports so `:core:test` runs deterministically on the JVM.
+- `:app:testDebugUnitTest` depends on `:core:test` so `cicd/scripts/local-ci.sh` executes all simulation and contrast tests.
+- Keep `render()` allocation-free, restore `GL_BLEND` before blended `ShapeRenderer` passes, and dispose all GPU/audio assets in `dispose()`.
+- Preserve Relative Touch Trackball (primary), Floating Virtual Stick, optional Tilt with 1-tap `RECALIBRATE`, `>= 64 u` `PULSE` button (left-handed mirror support), live plumb-line drop shadows, auto-pause on background, and clean `strings.xml` externalization.
+
+## Build & Verify
+```bash
+JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
+  ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+```
+Target `Pixel_10` exclusively via `-s emulator-5564` (never touch physical devices).

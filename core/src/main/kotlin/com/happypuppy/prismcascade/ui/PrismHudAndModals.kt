@@ -1,0 +1,984 @@
+package com.happypuppy.prismcascade.ui
+
+import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.g2d.BitmapFont
+import com.badlogic.gdx.graphics.g2d.GlyphLayout
+import com.badlogic.gdx.graphics.g2d.SpriteBatch
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer
+import com.happypuppy.prismcascade.PlatformBridge
+import com.happypuppy.prismcascade.render.PrismSprites
+import com.happypuppy.prismcascade.sim.ControlMode
+import com.happypuppy.prismcascade.sim.CourseCatalog
+import com.happypuppy.prismcascade.sim.GameMode
+import com.happypuppy.prismcascade.sim.GamePhase
+import com.happypuppy.prismcascade.sim.PrismEngine
+import com.happypuppy.prismcascade.sim.SphereType
+import com.happypuppy.prismcascade.sim.profile
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+sealed class UiAction {
+    data object StartGauntlet : UiAction()
+    data class OpenCourseSelect(val mode: GameMode) : UiAction()
+    data class StartCourse(val courseIndex: Int, val mode: GameMode) : UiAction()
+    data object OpenHangar : UiAction()
+    data class SelectSphere(val sphere: SphereType) : UiAction()
+    data object OpenSettings : UiAction()
+    data object OpenAbout : UiAction()
+    data object BackToTitle : UiAction()
+    data object PauseGame : UiAction()
+    data object ResumeGame : UiAction()
+    data object RestartCourse : UiAction()
+    data object ResetCheckpoint : UiAction()
+    data object NextCourse : UiAction()
+    data object RecalibrateTilt : UiAction()
+    data object ToggleSound : UiAction()
+    data object ToggleMusic : UiAction()
+    data object ToggleHaptics : UiAction()
+    data object CycleControlMode : UiAction()
+    data class AdjustSensitivity(val delta: Float) : UiAction()
+    data object ToggleLeftHanded : UiAction()
+    data object ToggleReducedMotion : UiAction()
+    data object ToggleHighContrast : UiAction()
+    data object RequestResetRecords : UiAction()
+    data object ConfirmResetRecords : UiAction()
+    data object CancelResetRecords : UiAction()
+    data object OpenPrivacyPolicy : UiAction()
+    data object RateApp : UiAction()
+}
+
+class PrismHudAndModals(
+    private val sprites: PrismSprites,
+    private val bridge: PlatformBridge,
+    private val fontScaleFactor: Float,
+) {
+    var pendingCourseMode: GameMode = GameMode.TIME_TRIAL
+    var confirmingReset: Boolean = false
+    var settingsReturnToPause: Boolean = false
+
+    private val cardRect = HitRect()
+    private val btnPause = HitRect()
+    private val btnResetCp = HitRect()
+
+    // Title buttons
+    private val btnGauntlet = HitRect()
+    private val btnTrial = HitRect()
+    private val btnPractice = HitRect()
+    private val btnHangar = HitRect()
+    private val btnSettings = HitRect()
+    private val btnAbout = HitRect()
+
+    // Back / modal CTAs
+    private val btnBack = HitRect()
+    private val btnModalPrimary = HitRect()
+    private val btnModalSecondary = HitRect()
+    private val btnModalTertiary = HitRect()
+    private val btnModalQuaternary = HitRect()
+    private val btnModalFifth = HitRect()
+
+    // Hangar & course cards
+    private val sphereRects = Array(4) { HitRect() }
+    private val courseRects = Array(CourseCatalog.COURSE_COUNT) { HitRect() }
+
+    // Settings controls
+    private val btnSetSound = HitRect()
+    private val btnSetMusic = HitRect()
+    private val btnSetHaptics = HitRect()
+    private val btnSetCtrl = HitRect()
+    private val btnSetSensMinus = HitRect()
+    private val btnSetSensPlus = HitRect()
+    private val btnSetLeftHand = HitRect()
+    private val btnSetRecalibrate = HitRect()
+    private val btnSetReducedMotion = HitRect()
+    private val btnSetHighContrast = HitRect()
+    private val btnSetReset = HitRect()
+    private val btnSetResetCancel = HitRect()
+
+    // About buttons
+    private val btnAboutPrivacy = HitRect()
+    private val btnAboutRate = HitRect()
+
+    private val scratchColor = Color()
+
+    fun formatTimeSec(sec: Float): String {
+        val tenths = (sec.coerceAtLeast(0f) * 10f).roundToInt()
+        val whole = tenths / 10
+        val frac = tenths % 10
+        return "${whole.toString().padStart(3, '0')}.$frac s"
+    }
+
+    fun formatSplit(delta: Float): String {
+        val hundredths = (abs(delta) * 100f).roundToInt()
+        val sign = if (delta <= 0f) "-" else "+"
+        return "$sign${hundredths / 100}.${(hundredths % 100).toString().padStart(2, '0')} s"
+    }
+
+    fun render(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        engine: PrismEngine,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeTop: Float,
+        safeBottom: Float,
+    ): Float {
+        val topY = bottomY + worldH - safeTop
+        val hudBottomY = topY - 58f
+        val centerX = leftX + worldW * 0.5f
+
+        when (engine.phase) {
+            GamePhase.PLAYING -> {
+                renderPlayingHud(shapes, batch, font, layout, engine, leftX, topY, hudBottomY, worldW)
+            }
+            GamePhase.READY -> {
+                renderTitleScreen(shapes, batch, font, layout, engine, leftX, bottomY, worldW, worldH, safeTop, safeBottom)
+            }
+            GamePhase.COURSE_SELECT -> {
+                renderCourseSelect(shapes, batch, font, layout, engine, leftX, bottomY, worldW, worldH, safeTop, safeBottom)
+            }
+            GamePhase.SPHERE_HANGAR -> {
+                renderSphereHangar(shapes, batch, font, layout, engine, leftX, bottomY, worldW, worldH, safeTop, safeBottom)
+            }
+            GamePhase.PAUSED -> {
+                renderPlayingHud(shapes, batch, font, layout, engine, leftX, topY, hudBottomY, worldW)
+                renderPauseModal(shapes, batch, font, layout, engine, leftX, bottomY, worldW, worldH, centerX)
+            }
+            GamePhase.COURSE_COMPLETE -> {
+                renderPlayingHud(shapes, batch, font, layout, engine, leftX, topY, hudBottomY, worldW)
+                renderCourseCompleteModal(shapes, batch, font, layout, engine, leftX, bottomY, worldW, worldH, centerX)
+            }
+            GamePhase.GAUNTLET_OVER -> {
+                renderPlayingHud(shapes, batch, font, layout, engine, leftX, topY, hudBottomY, worldW)
+                renderGauntletOverModal(shapes, batch, font, layout, engine, leftX, bottomY, worldW, worldH, centerX)
+            }
+            GamePhase.SETTINGS -> {
+                renderSettingsScreen(shapes, batch, font, layout, engine, leftX, bottomY, worldW, worldH, safeTop, safeBottom)
+            }
+            GamePhase.ABOUT -> {
+                renderAboutScreen(shapes, batch, font, layout, leftX, bottomY, worldW, worldH, safeTop, safeBottom)
+            }
+            else -> Unit
+        }
+        return hudBottomY
+    }
+
+    private fun renderPlayingHud(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        engine: PrismEngine,
+        leftX: Float,
+        topY: Float,
+        hudBottomY: Float,
+        worldW: Float,
+    ) {
+        val barH = 56f
+        val barY = topY - barH
+        btnPause.set(leftX + worldW - 72f, barY + 4f, 64f, 48f)
+        if (engine.mode == GameMode.PRACTICE) {
+            btnResetCp.set(leftX + 12f, hudBottomY - 56f, 128f, 48f)
+        } else {
+            btnResetCp.set(0f, 0f, 0f, 0f)
+        }
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        shapes.color = GameUiPalette.SURFACE_HUD
+        shapes.rect(leftX, barY, worldW, barH)
+        shapes.color = GameUiPalette.BORDER_SUBTLE
+        shapes.rect(leftX, barY, worldW, 2f)
+
+        GameUiPrimitives.drawButtonFilled(shapes, btnPause, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        if (btnResetCp.w > 0f) {
+            GameUiPrimitives.drawButtonFilled(shapes, btnResetCp, GameUiPalette.SURFACE_HUD, GameUiPalette.BORDER_SUBTLE, 999f)
+        }
+        shapes.end()
+
+        batch.begin()
+        val cy = barY + barH * 0.5f
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout,
+            engine.currentCourse.shortCode,
+            leftX + 14f, cy + 9f,
+            scale = 0.45f * fontScaleFactor,
+            color = GameUiPalette.ACCENT_PRIMARY,
+        )
+        val statusStr = buildString {
+            append(engine.settings.selectedSphere.profile().displayName.substringBefore(' '))
+            if (engine.sphere.hasShield) append(" | SHIELD")
+            if (engine.sphere.overdriveTimer > 0f) append(" | BOOST")
+        }
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout,
+            statusStr,
+            leftX + 14f, cy - 11f,
+            scale = 0.38f * fontScaleFactor,
+            color = if (engine.sphere.hasShield) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
+        )
+
+        val centerText = when (engine.mode) {
+            GameMode.ARCADE_GAUNTLET -> formatTimeSec(engine.timeRemainingSec)
+            GameMode.TIME_TRIAL -> formatTimeSec(engine.courseElapsedSec)
+            GameMode.PRACTICE -> "PRACTICE"
+        }
+        val clockColor = when {
+            engine.mode == GameMode.ARCADE_GAUNTLET && engine.timeRemainingSec < 10f -> GameUiPalette.ACCENT_DANGER
+            engine.mode == GameMode.ARCADE_GAUNTLET && engine.timeRemainingSec < 16f -> GameUiPalette.ACCENT_WARN
+            engine.mode == GameMode.PRACTICE -> GameUiPalette.ACCENT_SUCCESS
+            else -> GameUiPalette.TEXT_PRIMARY
+        }
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout,
+            centerText,
+            leftX + worldW * 0.52f, cy,
+            scale = 0.72f * fontScaleFactor,
+            color = clockColor,
+        )
+
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout,
+            "PAUSE",
+            btnPause.x + btnPause.w * 0.5f, btnPause.y + btnPause.h * 0.5f,
+            scale = 0.44f * fontScaleFactor,
+            color = GameUiPalette.TEXT_PRIMARY,
+        )
+
+        if (btnResetCp.w > 0f) {
+            GameUiPrimitives.drawCenteredText(
+                batch, font, layout,
+                "CP RESET",
+                btnResetCp.x + btnResetCp.w * 0.5f, btnResetCp.y + btnResetCp.h * 0.5f,
+                scale = 0.44f * fontScaleFactor,
+                color = GameUiPalette.TEXT_PRIMARY,
+            )
+        }
+        batch.end()
+    }
+
+    private fun renderTitleScreen(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        engine: PrismEngine,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeTop: Float,
+        safeBottom: Float,
+    ) {
+        val centerX = leftX + worldW * 0.5f
+        val cardW = minOf(440f, worldW - 36f)
+        val cardH = 468f
+        val cardY = bottomY + maxOf(safeBottom + 24f, (worldH - cardH) * 0.18f)
+        cardRect.set(centerX - cardW * 0.5f, cardY, cardW, cardH)
+
+        val pad = 20f
+        val innerW = cardW - pad * 2f
+        val colW = (innerW - 12f) * 0.5f
+        val topHeaderY = cardY + cardH - 166f
+        btnGauntlet.set(cardRect.x + pad, topHeaderY - 58f, innerW, 56f)
+        btnTrial.set(cardRect.x + pad, btnGauntlet.y - 62f, colW, 52f)
+        btnPractice.set(cardRect.x + pad + colW + 12f, btnGauntlet.y - 62f, colW, 52f)
+        btnHangar.set(cardRect.x + pad, btnTrial.y - 58f, colW, 48f)
+        btnSettings.set(cardRect.x + pad + colW + 12f, btnTrial.y - 58f, colW, 48f)
+        btnAbout.set(cardRect.x + pad, btnHangar.y - 56f, innerW, 48f)
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        shapes.color = scratchColor.set(0.027f, 0.043f, 0.086f, 0.45f)
+        shapes.rect(leftX, bottomY, worldW, worldH)
+        GameUiPrimitives.drawCard(shapes, cardRect, GameUiPalette.SURFACE_CARD, GameUiPalette.ACCENT_PRIMARY, 16f, 2f)
+        GameUiPrimitives.drawButtonFilled(shapes, btnGauntlet, GameUiPalette.ACCENT_PRIMARY, null, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, btnTrial, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_PRIMARY, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, btnPractice, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, btnHangar, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_WARN, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, btnSettings, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, btnAbout, GameUiPalette.SURFACE_HUD, GameUiPalette.BORDER_SUBTLE, 12f)
+        shapes.end()
+
+        batch.begin()
+        val emblemSize = 84f
+        val emblemY = topHeaderY + 62f
+        batch.draw(sprites.emblemTitleSphere, centerX - emblemSize * 0.5f, emblemY, emblemSize, emblemSize)
+
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout,
+            "PRISM CASCADE",
+            centerX, emblemY - 12f,
+            scale = 0.88f * fontScaleFactor,
+            color = GameUiPalette.TEXT_PRIMARY,
+        )
+        val summaryStr = "BEST ${engine.records.bestGauntletScore}  |  STARS ${engine.records.totalStars}/18"
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout,
+            summaryStr,
+            centerX, emblemY - 40f,
+            scale = 0.46f * fontScaleFactor,
+            color = GameUiPalette.ACCENT_WARN,
+        )
+
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout,
+            "ARCADE GAUNTLET",
+            btnGauntlet.x + btnGauntlet.w * 0.5f, btnGauntlet.y + btnGauntlet.h * 0.5f,
+            scale = 0.64f * fontScaleFactor,
+            color = GameUiPalette.BG_CANVAS,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout,
+            "TIME-TRIAL",
+            btnTrial.x + btnTrial.w * 0.5f, btnTrial.y + btnTrial.h * 0.5f,
+            scale = 0.52f * fontScaleFactor,
+            color = GameUiPalette.TEXT_PRIMARY,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout,
+            "PRACTICE",
+            btnPractice.x + btnPractice.w * 0.5f, btnPractice.y + btnPractice.h * 0.5f,
+            scale = 0.52f * fontScaleFactor,
+            color = GameUiPalette.TEXT_PRIMARY,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout,
+            "SPHERE HANGAR",
+            btnHangar.x + btnHangar.w * 0.5f, btnHangar.y + btnHangar.h * 0.5f,
+            scale = 0.46f * fontScaleFactor,
+            color = GameUiPalette.ACCENT_WARN,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout,
+            "SETTINGS",
+            btnSettings.x + btnSettings.w * 0.5f, btnSettings.y + btnSettings.h * 0.5f,
+            scale = 0.46f * fontScaleFactor,
+            color = GameUiPalette.TEXT_PRIMARY,
+        )
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout,
+            "ABOUT PRISM CASCADE",
+            btnAbout.x + btnAbout.w * 0.5f, btnAbout.y + btnAbout.h * 0.5f,
+            scale = 0.44f * fontScaleFactor,
+            color = GameUiPalette.TEXT_SECONDARY,
+        )
+        batch.end()
+    }
+
+    private fun renderCourseSelect(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        engine: PrismEngine,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeTop: Float,
+        safeBottom: Float,
+    ) {
+        val centerX = leftX + worldW * 0.5f
+        val cardW = minOf(480f, worldW - 24f)
+        val topY = bottomY + worldH - safeTop - 16f
+        val cardBottom = bottomY + safeBottom + 16f
+        cardRect.set(centerX - cardW * 0.5f, cardBottom, cardW, topY - cardBottom)
+
+        btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, 96f, 48f)
+        val listTop = btnBack.y - 16f
+        val rowH = 74f
+        val gap = 10f
+        for (i in 0 until CourseCatalog.COURSE_COUNT) {
+            courseRects[i].set(cardRect.x + 16f, listTop - (i + 1) * rowH - i * gap, cardW - 32f, rowH)
+        }
+
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, btnBack, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        for (i in 0 until CourseCatalog.COURSE_COUNT) {
+            val c = CourseCatalog.get(i)
+            val unlocked = c.number <= engine.records.highestCourseUnlocked
+            val border = if (unlocked) Color.valueOf(c.palette.accentHex) else GameUiPalette.BORDER_SUBTLE
+            GameUiPrimitives.drawButtonFilled(shapes, courseRects[i], GameUiPalette.SURFACE_ELEVATED, border, 12f)
+        }
+        shapes.end()
+
+        batch.begin()
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "BACK",
+            btnBack.x + btnBack.w * 0.5f, btnBack.y + btnBack.h * 0.5f,
+            scale = 0.48f * fontScaleFactor,
+        )
+        val heading = if (pendingCourseMode == GameMode.PRACTICE) "PRACTICE MODE" else "COURSE TIME-TRIAL"
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, heading,
+            btnBack.x + btnBack.w + 16f, btnBack.y + btnBack.h * 0.5f,
+            scale = 0.60f * fontScaleFactor, color = GameUiPalette.ACCENT_PRIMARY,
+        )
+
+        for (i in 0 until CourseCatalog.COURSE_COUNT) {
+            val c = CourseCatalog.get(i)
+            val r = courseRects[i]
+            val unlocked = c.number <= engine.records.highestCourseUnlocked
+            val best = engine.records.courseBestTimes[i]
+            val stars = engine.records.courseStars[i]
+            GameUiPrimitives.drawLeftText(
+                batch, font, layout, "${c.number}. ${c.title}",
+                r.x + 14f, r.y + r.h * 0.66f,
+                scale = 0.52f * fontScaleFactor,
+                color = if (unlocked) GameUiPalette.TEXT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            )
+            val sub = if (unlocked) "${c.subtitle}  |  PAR ${c.parSeconds.toInt()}s" else "LOCKED - CLEAR COURSE ${c.number - 1}"
+            GameUiPrimitives.drawLeftText(
+                batch, font, layout, sub,
+                r.x + 14f, r.y + r.h * 0.30f,
+                scale = 0.38f * fontScaleFactor, color = GameUiPalette.TEXT_SECONDARY,
+            )
+            if (unlocked) {
+                val starText = "*".repeat(stars) + "-".repeat(3 - stars)
+                GameUiPrimitives.drawRightText(
+                    batch, font, layout, starText,
+                    r.x + r.w - 14f, r.y + r.h * 0.66f,
+                    scale = 0.52f * fontScaleFactor, color = GameUiPalette.ACCENT_WARN,
+                )
+                val bestStr = if (best > 0f) formatTimeSec(best) else "--.- s"
+                GameUiPrimitives.drawRightText(
+                    batch, font, layout, bestStr,
+                    r.x + r.w - 14f, r.y + r.h * 0.30f,
+                    scale = 0.42f * fontScaleFactor, color = GameUiPalette.ACCENT_SUCCESS,
+                )
+            }
+        }
+        batch.end()
+    }
+
+    private fun renderSphereHangar(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        engine: PrismEngine,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeTop: Float,
+        safeBottom: Float,
+    ) {
+        val centerX = leftX + worldW * 0.5f
+        val cardW = minOf(480f, worldW - 24f)
+        val topY = bottomY + worldH - safeTop - 16f
+        val cardBottom = bottomY + safeBottom + 16f
+        cardRect.set(centerX - cardW * 0.5f, cardBottom, cardW, topY - cardBottom)
+
+        btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, 96f, 48f)
+        val listTop = btnBack.y - 18f
+        val rowH = 114f
+        val gap = 12f
+        val allTypes = SphereType.entries
+        for (i in allTypes.indices) {
+            sphereRects[i].set(cardRect.x + 16f, listTop - (i + 1) * rowH - i * gap, cardW - 32f, rowH)
+        }
+
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_WARN)
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, btnBack, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        for (i in allTypes.indices) {
+            val st = allTypes[i]
+            val unlocked = engine.records.isSphereUnlocked(st)
+            val selected = engine.settings.selectedSphere == st
+            val border = when {
+                selected -> GameUiPalette.ACCENT_PRIMARY
+                unlocked -> GameUiPalette.BORDER_SUBTLE
+                else -> GameUiPalette.SURFACE_HUD
+            }
+            GameUiPrimitives.drawButtonFilled(shapes, sphereRects[i], GameUiPalette.SURFACE_ELEVATED, border, 12f)
+            // Mini stat bars (Accel, Grip, Toughness)
+            val p = st.profile()
+            val r = sphereRects[i]
+            val barX = r.x + 80f
+            val barMaxW = 140f
+            val values = floatArrayOf((p.accelMult / 1.25f), (p.gripMult / 1.25f), (p.shatterSpeed / 15f))
+            for (b in 0 until 3) {
+                val by = r.y + 42f - b * 14f
+                shapes.color = GameUiPalette.BG_CANVAS
+                shapes.rect(barX + 76f, by, barMaxW, 7f)
+                shapes.color = if (unlocked) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY
+                shapes.rect(barX + 76f, by, barMaxW * values[b].coerceIn(0.2f, 1f), 7f)
+            }
+        }
+        shapes.end()
+
+        batch.begin()
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "BACK",
+            btnBack.x + btnBack.w * 0.5f, btnBack.y + btnBack.h * 0.5f,
+            scale = 0.48f * fontScaleFactor,
+        )
+        GameUiPrimitives.drawLeftText(
+            batch, font, layout, "SPHERE HANGAR (${engine.records.totalStars} STARS)",
+            btnBack.x + btnBack.w + 14f, btnBack.y + btnBack.h * 0.5f,
+            scale = 0.56f * fontScaleFactor, color = GameUiPalette.ACCENT_WARN,
+        )
+
+        for (i in allTypes.indices) {
+            val st = allTypes[i]
+            val p = st.profile()
+            val r = sphereRects[i]
+            val unlocked = engine.records.isSphereUnlocked(st)
+            val selected = engine.settings.selectedSphere == st
+
+            val tex = sprites.sphereTexture(st)
+            if (!unlocked) batch.setColor(0.45f, 0.45f, 0.55f, 0.7f) else batch.setColor(1f, 1f, 1f, 1f)
+            batch.draw(tex, r.x + 14f, r.y + (r.h - 48f) * 0.5f, 48f, 48f)
+            batch.setColor(1f, 1f, 1f, 1f)
+
+            GameUiPrimitives.drawLeftText(
+                batch, font, layout, p.displayName,
+                r.x + 80f, r.y + r.h - 24f,
+                scale = 0.54f * fontScaleFactor,
+                color = if (unlocked) GameUiPalette.TEXT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            )
+            GameUiPrimitives.drawLeftText(
+                batch, font, layout, p.roleTag,
+                r.x + 80f, r.y + r.h - 46f,
+                scale = 0.38f * fontScaleFactor,
+                color = GameUiPalette.TEXT_SECONDARY,
+            )
+
+            val labels = arrayOf("ACCEL", "GRIP", "TOUGH")
+            for (b in 0 until 3) {
+                GameUiPrimitives.drawLeftText(
+                    batch, font, layout, labels[b],
+                    r.x + 80f, r.y + 45f - b * 14f,
+                    scale = 0.33f * fontScaleFactor,
+                    color = GameUiPalette.TEXT_SECONDARY,
+                )
+            }
+
+            val badgeText = when {
+                selected -> "EQUIPPED"
+                unlocked -> "SELECT"
+                else -> "NEED ${p.unlockStars} STARS"
+            }
+            val badgeCol = when {
+                selected -> GameUiPalette.ACCENT_PRIMARY
+                unlocked -> GameUiPalette.ACCENT_SUCCESS
+                else -> GameUiPalette.ACCENT_WARN
+            }
+            GameUiPrimitives.drawRightText(
+                batch, font, layout, badgeText,
+                r.x + r.w - 14f, r.y + r.h - 24f,
+                scale = 0.44f * fontScaleFactor,
+                color = badgeCol,
+            )
+        }
+        batch.end()
+    }
+
+    private fun renderPauseModal(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        engine: PrismEngine,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        centerX: Float,
+    ) {
+        val showRecal = engine.settings.controlMode == ControlMode.TILT
+        val cardW = minOf(410f, worldW - 40f)
+        val cardH = if (showRecal) 432f else 372f
+        val cardY = bottomY + (worldH - cardH) * 0.5f
+        cardRect.set(centerX - cardW * 0.5f, cardY, cardW, cardH)
+        val bw = cardW - 48f
+        val bx = cardRect.x + 24f
+        btnModalPrimary.set(bx, cardY + cardH - 142f, bw, 54f)
+        btnModalSecondary.set(bx, btnModalPrimary.y - 62f, bw, 50f)
+        var nextY = btnModalSecondary.y - 58f
+        if (showRecal) {
+            btnModalFifth.set(bx, nextY, bw, 48f)
+            nextY -= 58f
+        } else {
+            btnModalFifth.set(0f, 0f, 0f, 0f)
+        }
+        btnModalTertiary.set(bx, nextY, bw, 48f)
+        btnModalQuaternary.set(bx, btnModalTertiary.y - 58f, bw, 48f)
+
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, btnModalPrimary, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawButtonFilled(shapes, btnModalSecondary, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
+        if (showRecal) GameUiPrimitives.drawButtonFilled(shapes, btnModalFifth, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawButtonFilled(shapes, btnModalTertiary, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
+        GameUiPrimitives.drawButtonFilled(shapes, btnModalQuaternary, GameUiPalette.SURFACE_HUD, GameUiPalette.BORDER_SUBTLE)
+        shapes.end()
+
+        batch.begin()
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PAUSED", centerX, cardY + cardH - 36f, 0.72f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, engine.currentCourse.title, centerX, cardY + cardH - 68f, 0.44f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", centerX, btnModalPrimary.y + 27f, 0.58f * fontScaleFactor, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESTART COURSE", centerX, btnModalSecondary.y + 25f, 0.50f * fontScaleFactor)
+        if (showRecal) GameUiPrimitives.drawCenteredText(batch, font, layout, "RECALIBRATE TILT", centerX, btnModalFifth.y + 24f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", centerX, btnModalTertiary.y + 24f, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX, btnModalQuaternary.y + 24f, 0.48f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
+        batch.end()
+    }
+
+    private fun renderCourseCompleteModal(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        engine: PrismEngine,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        centerX: Float,
+    ) {
+        val cardW = minOf(410f, worldW - 40f)
+        val cardH = 340f
+        val cardY = bottomY + (worldH - cardH) * 0.5f
+        cardRect.set(centerX - cardW * 0.5f, cardY, cardW, cardH)
+        val bw = cardW - 48f
+        val bx = cardRect.x + 24f
+        btnModalPrimary.set(bx, cardY + 86f, bw, 54f)
+        btnModalSecondary.set(bx, cardY + 24f, bw, 48f)
+
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, btnModalPrimary, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawButtonFilled(shapes, btnModalSecondary, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
+        shapes.end()
+
+        batch.begin()
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "COURSE CLEAR!", centerX, cardY + cardH - 38f, 0.72f * fontScaleFactor, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, engine.currentCourse.title, centerX, cardY + cardH - 68f, 0.48f * fontScaleFactor)
+
+        val starsStr = "STARS: ${"*".repeat(engine.lastCourseStarsEarned)}  (${engine.lastCourseStarsEarned}/3)"
+        GameUiPrimitives.drawCenteredText(batch, font, layout, starsStr, centerX, cardY + cardH - 104f, 0.54f * fontScaleFactor, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "CLEAR TIME: ${formatTimeSec(engine.courseElapsedSec)}", centerX, cardY + cardH - 134f, 0.48f * fontScaleFactor)
+
+        val subLine = when {
+            engine.mode == GameMode.ARCADE_GAUNTLET -> "TIME BANK: ${formatTimeSec(engine.timeRemainingSec)}"
+            engine.lastClearSplitDeltaSec != null -> "SPLIT VS BEST: ${formatSplit(engine.lastClearSplitDeltaSec!!)}"
+            engine.lastClearWasNewBest -> "NEW PERSONAL BEST!"
+            else -> "PAR: ${engine.currentCourse.parSeconds.toInt()}.0 s"
+        }
+        val subCol = if (engine.lastClearWasNewBest) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY
+        GameUiPrimitives.drawCenteredText(batch, font, layout, subLine, centerX, cardY + cardH - 162f, 0.44f * fontScaleFactor, subCol)
+
+        val primaryLabel = if (engine.mode == GameMode.ARCADE_GAUNTLET) "NEXT COURSE" else "PLAY AGAIN"
+        GameUiPrimitives.drawCenteredText(batch, font, layout, primaryLabel, centerX, btnModalPrimary.y + 27f, 0.58f * fontScaleFactor, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX, btnModalSecondary.y + 24f, 0.48f * fontScaleFactor)
+        batch.end()
+    }
+
+    private fun renderGauntletOverModal(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        engine: PrismEngine,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        centerX: Float,
+    ) {
+        val clearedAll = engine.coursesClearedInRun >= CourseCatalog.COURSE_COUNT
+        val accent = if (clearedAll) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.ACCENT_DANGER
+        val cardW = minOf(410f, worldW - 40f)
+        val cardH = 340f
+        val cardY = bottomY + (worldH - cardH) * 0.5f
+        cardRect.set(centerX - cardW * 0.5f, cardY, cardW, cardH)
+        val bw = cardW - 48f
+        val bx = cardRect.x + 24f
+        btnModalPrimary.set(bx, cardY + 86f, bw, 54f)
+        btnModalSecondary.set(bx, cardY + 24f, bw, 48f)
+
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, accent)
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, btnModalPrimary, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawButtonFilled(shapes, btnModalSecondary, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
+        shapes.end()
+
+        batch.begin()
+        val title = if (clearedAll) "CITADEL CONQUERED!" else "TIME EXPIRED"
+        GameUiPrimitives.drawCenteredText(batch, font, layout, title, centerX, cardY + cardH - 38f, 0.68f * fontScaleFactor, accent)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE: ${engine.gauntletScore}", centerX, cardY + cardH - 84f, 0.64f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "COURSES CLEARED: ${engine.coursesClearedInRun}/6", centerX, cardY + cardH - 120f, 0.48f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
+        val bestTag = if (engine.gauntletScore > 0 && engine.gauntletScore >= engine.records.bestGauntletScore) "NEW HIGH SCORE!" else "BEST: ${engine.records.bestGauntletScore}"
+        GameUiPrimitives.drawCenteredText(batch, font, layout, bestTag, centerX, cardY + cardH - 152f, 0.46f * fontScaleFactor, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY AGAIN", centerX, btnModalPrimary.y + 27f, 0.58f * fontScaleFactor, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX, btnModalSecondary.y + 24f, 0.48f * fontScaleFactor)
+        batch.end()
+    }
+
+    private fun renderSettingsScreen(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        engine: PrismEngine,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeTop: Float,
+        safeBottom: Float,
+    ) {
+        val s = engine.settings
+        val centerX = leftX + worldW * 0.5f
+        val cardW = minOf(480f, worldW - 24f)
+        val topY = bottomY + worldH - safeTop - 16f
+        val cardBottom = bottomY + safeBottom + 16f
+        cardRect.set(centerX - cardW * 0.5f, cardBottom, cardW, topY - cardBottom)
+
+        btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, 96f, 48f)
+        val innerX = cardRect.x + 18f
+        val innerW = cardW - 36f
+        val rowH = 48f
+        val gap = 8f
+        var y = btnBack.y - 24f - rowH
+
+        btnSetSound.set(innerX, y, innerW, rowH); y -= (rowH + gap)
+        btnSetMusic.set(innerX, y, innerW, rowH); y -= (rowH + gap)
+        btnSetHaptics.set(innerX, y, innerW, rowH); y -= (rowH + 18f)
+
+        btnSetCtrl.set(innerX, y, innerW, rowH); y -= (rowH + gap)
+        btnSetSensMinus.set(innerX + innerW - 160f, y, 52f, rowH)
+        btnSetSensPlus.set(innerX + innerW - 52f, y, 52f, rowH); y -= (rowH + gap)
+        btnSetLeftHand.set(innerX, y, innerW, rowH); y -= (rowH + gap)
+        btnSetRecalibrate.set(innerX, y, innerW, rowH); y -= (rowH + 18f)
+
+        btnSetReducedMotion.set(innerX, y, innerW, rowH); y -= (rowH + gap)
+        btnSetHighContrast.set(innerX, y, innerW, rowH); y -= (rowH + 16f)
+
+        if (confirmingReset) {
+            val half = (innerW - 12f) * 0.5f
+            btnSetResetCancel.set(innerX, y, half, rowH)
+            btnSetReset.set(innerX + half + 12f, y, half, rowH)
+        } else {
+            btnSetReset.set(innerX, y, innerW, rowH)
+            btnSetResetCancel.set(0f, 0f, 0f, 0f)
+        }
+
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
+
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, btnBack, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        for (rect in arrayOf(btnSetSound, btnSetMusic, btnSetHaptics, btnSetCtrl, btnSetLeftHand, btnSetRecalibrate, btnSetReducedMotion, btnSetHighContrast)) {
+            GameUiPrimitives.drawButtonFilled(shapes, rect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        }
+        GameUiPrimitives.drawButtonFilled(shapes, btnSetSensMinus, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_PRIMARY, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, btnSetSensPlus, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_PRIMARY, 10f)
+        if (confirmingReset) {
+            GameUiPrimitives.drawButtonFilled(shapes, btnSetResetCancel, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_PRIMARY, 10f)
+            GameUiPrimitives.drawButtonFilled(shapes, btnSetReset, GameUiPalette.ACCENT_DANGER, null, 10f)
+        } else {
+            GameUiPrimitives.drawButtonFilled(shapes, btnSetReset, GameUiPalette.SURFACE_HUD, GameUiPalette.ACCENT_DANGER, 10f)
+        }
+        shapes.end()
+
+        batch.begin()
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", btnBack.x + btnBack.w * 0.5f, btnBack.y + 24f, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawLeftText(batch, font, layout, "SETTINGS", btnBack.x + btnBack.w + 16f, btnBack.y + 24f, 0.62f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+
+        fun drawToggleRow(r: HitRect, label: String, on: Boolean) {
+            GameUiPrimitives.drawLeftText(batch, font, layout, label, r.x + 14f, r.y + 24f, 0.46f * fontScaleFactor)
+            GameUiPrimitives.drawRightText(
+                batch, font, layout, if (on) "ON" else "OFF",
+                r.x + r.w - 14f, r.y + 24f, 0.46f * fontScaleFactor,
+                if (on) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
+            )
+        }
+        drawToggleRow(btnSetSound, "SOUND EFFECTS", s.soundEnabled)
+        drawToggleRow(btnSetMusic, "MUSIC", s.musicEnabled)
+        drawToggleRow(btnSetHaptics, "HAPTICS", s.hapticsEnabled)
+
+        val ctrlLabel = when (s.controlMode) {
+            ControlMode.TRACKBALL -> "TRACKBALL"
+            ControlMode.VIRTUAL_STICK -> "VIRTUAL STICK"
+            ControlMode.TILT -> "TILT SENSOR"
+        }
+        GameUiPrimitives.drawLeftText(batch, font, layout, "STEERING MODE", btnSetCtrl.x + 14f, btnSetCtrl.y + 24f, 0.46f * fontScaleFactor)
+        GameUiPrimitives.drawRightText(batch, font, layout, ctrlLabel, btnSetCtrl.x + btnSetCtrl.w - 14f, btnSetCtrl.y + 24f, 0.46f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+
+        val sensY = btnSetSensMinus.y + 24f
+        GameUiPrimitives.drawLeftText(batch, font, layout, "TRACKBALL SENS", innerX + 14f, sensY, 0.46f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "-", btnSetSensMinus.x + 26f, sensY, 0.60f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        val sensPct = (s.trackballSensitivity * 100f).roundToInt()
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "${sensPct / 100}.${(sensPct % 100) / 10}x", btnSetSensMinus.x + 80f, sensY, 0.46f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "+", btnSetSensPlus.x + 26f, sensY, 0.60f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+
+        drawToggleRow(btnSetLeftHand, "LEFT-HANDED HUD", s.leftHandedHud)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RECALIBRATE TILT BASELINE", btnSetRecalibrate.x + btnSetRecalibrate.w * 0.5f, btnSetRecalibrate.y + 24f, 0.45f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        drawToggleRow(btnSetReducedMotion, "REDUCED MOTION", s.reducedMotion)
+        drawToggleRow(btnSetHighContrast, "HIGH-CONTRAST EDGES", s.highContrastEdges)
+
+        if (confirmingReset) {
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "CANCEL", btnSetResetCancel.x + btnSetResetCancel.w * 0.5f, btnSetResetCancel.y + 24f, 0.46f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "CONFIRM RESET", btnSetReset.x + btnSetReset.w * 0.5f, btnSetReset.y + 24f, 0.46f * fontScaleFactor, GameUiPalette.BG_CANVAS)
+        } else {
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET ALL RECORDS", btnSetReset.x + btnSetReset.w * 0.5f, btnSetReset.y + 24f, 0.46f * fontScaleFactor, GameUiPalette.ACCENT_DANGER)
+        }
+        batch.end()
+    }
+
+    private fun renderAboutScreen(
+        shapes: ShapeRenderer,
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        safeTop: Float,
+        safeBottom: Float,
+    ) {
+        val centerX = leftX + worldW * 0.5f
+        val cardW = minOf(440f, worldW - 32f)
+        val cardH = 540f
+        val cardY = bottomY + maxOf(safeBottom + 24f, (worldH - cardH) * 0.5f)
+        cardRect.set(centerX - cardW * 0.5f, cardY, cardW, cardH)
+        btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, 96f, 48f)
+        btnAboutPrivacy.set(cardRect.x + 24f, cardY + 96f, cardW - 48f, 50f)
+        btnAboutRate.set(cardRect.x + 24f, cardY + 32f, cardW - 48f, 50f)
+
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, btnBack, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, btnAboutPrivacy, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, btnAboutRate, GameUiPalette.ACCENT_PRIMARY, null, 12f)
+        shapes.end()
+
+        batch.begin()
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", btnBack.x + btnBack.w * 0.5f, btnBack.y + 24f, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawLeftText(batch, font, layout, "ABOUT", btnBack.x + btnBack.w + 16f, btnBack.y + 24f, 0.62f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+
+        val logoW = 190f
+        val logoH = logoW * (sprites.happyPuppyLogo.height.toFloat() / sprites.happyPuppyLogo.width.toFloat())
+        batch.draw(sprites.happyPuppyLogo, centerX - logoW * 0.5f, cardY + cardH - 84f - logoH, logoW, logoH)
+
+        val textY = cardY + cardH - 108f - logoH
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRISM CASCADE", centerX, textY, 0.70f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "v${bridge.appVersionName} (${bridge.appVersionCode})", centerX, textY - 32f, 0.46f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-Bit Isometric Kinetic Arcade", centerX, textY - 62f, 0.44f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "Offline-first - No data collected", centerX, textY - 92f, 0.44f * fontScaleFactor, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MIT License - HappyPuppyApps", centerX, textY - 122f, 0.40f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
+
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", centerX, btnAboutPrivacy.y + 25f, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, bridge.rateAppSubtitle.uppercase(), centerX, btnAboutRate.y + 25f, 0.42f * fontScaleFactor, GameUiPalette.BG_CANVAS)
+        batch.end()
+    }
+
+    fun handleTouchDown(wx: Float, wy: Float, engine: PrismEngine): UiAction? {
+        return when (engine.phase) {
+            GamePhase.PLAYING -> {
+                if (btnPause.contains(wx, wy)) return UiAction.PauseGame
+                if (btnResetCp.w > 0f && btnResetCp.contains(wx, wy)) return UiAction.ResetCheckpoint
+                null
+            }
+            GamePhase.READY -> when {
+                btnGauntlet.contains(wx, wy) -> UiAction.StartGauntlet
+                btnTrial.contains(wx, wy) -> UiAction.OpenCourseSelect(GameMode.TIME_TRIAL)
+                btnPractice.contains(wx, wy) -> UiAction.OpenCourseSelect(GameMode.PRACTICE)
+                btnHangar.contains(wx, wy) -> UiAction.OpenHangar
+                btnSettings.contains(wx, wy) -> { settingsReturnToPause = false; UiAction.OpenSettings }
+                btnAbout.contains(wx, wy) -> UiAction.OpenAbout
+                else -> null
+            }
+            GamePhase.COURSE_SELECT -> {
+                if (btnBack.contains(wx, wy)) return UiAction.BackToTitle
+                for (i in courseRects.indices) {
+                    if (courseRects[i].contains(wx, wy)) {
+                        val c = CourseCatalog.get(i)
+                        if (c.number <= engine.records.highestCourseUnlocked) {
+                            return UiAction.StartCourse(i, pendingCourseMode)
+                        }
+                        return null
+                    }
+                }
+                null
+            }
+            GamePhase.SPHERE_HANGAR -> {
+                if (btnBack.contains(wx, wy)) return UiAction.BackToTitle
+                val all = SphereType.entries
+                for (i in sphereRects.indices) {
+                    if (sphereRects[i].contains(wx, wy)) {
+                        val st = all[i]
+                        if (engine.records.isSphereUnlocked(st)) return UiAction.SelectSphere(st)
+                        return null
+                    }
+                }
+                null
+            }
+            GamePhase.PAUSED -> when {
+                btnModalPrimary.contains(wx, wy) -> UiAction.ResumeGame
+                btnModalSecondary.contains(wx, wy) -> UiAction.RestartCourse
+                btnModalFifth.w > 0f && btnModalFifth.contains(wx, wy) -> UiAction.RecalibrateTilt
+                btnModalTertiary.contains(wx, wy) -> { settingsReturnToPause = true; UiAction.OpenSettings }
+                btnModalQuaternary.contains(wx, wy) -> UiAction.BackToTitle
+                else -> null
+            }
+            GamePhase.COURSE_COMPLETE -> when {
+                btnModalPrimary.contains(wx, wy) -> {
+                    if (engine.mode == GameMode.ARCADE_GAUNTLET) UiAction.NextCourse else UiAction.RestartCourse
+                }
+                btnModalSecondary.contains(wx, wy) -> UiAction.BackToTitle
+                else -> null
+            }
+            GamePhase.GAUNTLET_OVER -> when {
+                btnModalPrimary.contains(wx, wy) -> UiAction.StartGauntlet
+                btnModalSecondary.contains(wx, wy) -> UiAction.BackToTitle
+                else -> null
+            }
+            GamePhase.SETTINGS -> when {
+                btnBack.contains(wx, wy) -> {
+                    confirmingReset = false
+                    if (settingsReturnToPause) UiAction.PauseGame else UiAction.BackToTitle
+                }
+                btnSetSound.contains(wx, wy) -> UiAction.ToggleSound
+                btnSetMusic.contains(wx, wy) -> UiAction.ToggleMusic
+                btnSetHaptics.contains(wx, wy) -> UiAction.ToggleHaptics
+                btnSetCtrl.contains(wx, wy) -> UiAction.CycleControlMode
+                btnSetSensMinus.contains(wx, wy) -> UiAction.AdjustSensitivity(-0.15f)
+                btnSetSensPlus.contains(wx, wy) -> UiAction.AdjustSensitivity(0.15f)
+                btnSetLeftHand.contains(wx, wy) -> UiAction.ToggleLeftHanded
+                btnSetRecalibrate.contains(wx, wy) -> UiAction.RecalibrateTilt
+                btnSetReducedMotion.contains(wx, wy) -> UiAction.ToggleReducedMotion
+                btnSetHighContrast.contains(wx, wy) -> UiAction.ToggleHighContrast
+                confirmingReset && btnSetResetCancel.contains(wx, wy) -> UiAction.CancelResetRecords
+                confirmingReset && btnSetReset.contains(wx, wy) -> UiAction.ConfirmResetRecords
+                !confirmingReset && btnSetReset.contains(wx, wy) -> UiAction.RequestResetRecords
+                else -> null
+            }
+            GamePhase.ABOUT -> when {
+                btnBack.contains(wx, wy) -> UiAction.BackToTitle
+                btnAboutPrivacy.contains(wx, wy) -> UiAction.OpenPrivacyPolicy
+                btnAboutRate.contains(wx, wy) -> UiAction.RateApp
+                else -> null
+            }
+            else -> null
+        }
+    }
+}

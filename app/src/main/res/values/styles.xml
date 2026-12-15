@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PrismCascade" parent="@android:style/Theme.NoTitleBar">
+        <item name="android:windowBackground">@color/prism_bg</item>
+        <item name="android:colorBackground">@color/prism_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- Android 12+ system splash theme (Jetpack core-splashscreen). -->
+    <style name="Theme.PrismCascade.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/prism_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.PrismCascade</item>
+    </style>
+</resources>
