@@ -4,9 +4,9 @@ A 16-bit isometric kinetic arcade game for Android (and RoboVM iOS ready) built 
 
 ## Screenshots
 
-| Title | Gameplay | Sphere Hangar | Course Select | Settings |
+| Gameplay | Title | Sphere Hangar | Course Select | Settings |
 |---|---|---|---|---|
-| ![Title](docs/store-assets/title.png) | ![Gameplay](docs/store-assets/gameplay.png) | ![Sphere Hangar](docs/store-assets/hangar.png) | ![Course Select](docs/store-assets/courses.png) | ![Settings](docs/store-assets/settings.png) |
+| ![Gameplay](docs/store-assets/phone_01_gameplay.png) | ![Title](docs/store-assets/phone_02_title.png) | ![Sphere Hangar](docs/store-assets/phone_03_sphere_hangar.png) | ![Course Select](docs/store-assets/phone_04_course_select.png) | ![Settings](docs/store-assets/phone_05_settings.png) |
 
 ## Features
 

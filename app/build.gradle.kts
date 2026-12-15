@@ -44,7 +44,7 @@ android {
             create("release") {
                 storeFile = file(releaseKeystorePath)
                 storePassword = signingValue("ANDROID_KEYSTORE_PASSWORD", "storePassword")
-                keyAlias = signingValue("ANDROID_KEYSTORE_ALIAS", "keyAlias")
+                keyAlias = signingValue("ANDROID_KEY_ALIAS", "keyAlias")
                 keyPassword = signingValue("ANDROID_KEY_PASSWORD", "keyPassword")
             }
         }

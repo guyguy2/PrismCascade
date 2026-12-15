@@ -1,0 +1,32 @@
+Prism Cascade is a 16-bit isometric kinetic arcade game built for crisp touch precision. Guide your kinetic sphere across six elevated heightmap courses packed with banked turns, sloped ramps, moving shuttles, boost pads, and hazards - completely offline and ad-free.
+
+SIX ISOMETRIC HEIGHTMAP COURSES
+- Cascade through Sunlit Courtyard, Cobalt Switchbacks, Frostfang Viaduct, Skyforge Catwalks, Mire & Magnetics, and Prism Citadel.
+- Navigate continuous sloped ramps, icy stretches, mud traps, conveyor lanes, crumbling tiles, and catapult launches with live plumb-line drop shadows and directional chunk shading.
+
+THREE OFFLINE GAME MODES
+- Arcade Gauntlet: Chain all 6 courses in a single continuous run with a carrying Time Bank.
+- Course Time-Trial: Chase 1-3 Star Par times and track your Personal Best split deltas on every course.
+- Practice Mode: Explore layouts at your own pace with an infinite clock and instant checkpoint resets.
+
+FOUR UNLOCKABLE KINETIC SPHERES
+- Earn Stars in Time-Trial to unlock and equip distinct kinetic profiles in the Sphere Hangar:
+  - Cobalt Core: Balanced starter sphere for all-around control.
+  - Quartz Glider: Agile, lightweight sphere with high shatter ceiling and strong air steering.
+  - Magnetite Heavy: Heavy bruiser with boosted ice traction and stability.
+  - Aero Brass: Precision sphere with high grip, strong brake damping, and a 1.0 s Pulse cooldown.
+
+TACTILE STEERING & PULSE CONTROL
+- Choose between Relative Touch Trackball (primary), Floating Virtual Stick, or optional Tilt steering with 1-tap Recalibrate.
+- Tap PULSE to engage an electromagnetic brake and edge-grip on surfaces, or trigger a micro-hop while moving.
+- Toggle Left-Handed HUD at any time to mirror gameplay controls.
+
+HAZARDS & PICKUPS
+- Outmaneuver patrolling Steel Rams, Corrosive Slimes, Chaser Orbs, and Gust Fans.
+- Collect Chrono Shards (+3.0 s), Shield Prisms, and Overdrive Rings to shave seconds off your best runs.
+
+ACCESSIBLE & 100% OFFLINE
+- Includes Left-Handed HUD, Reduced Motion, High-Contrast Edges, adjustable Trackball Sensitivity, and auto-pause on background.
+- Zero ads, zero accounts, zero tracking, and zero internet permission required.
+
+Source code & feedback: https://github.com/guyguy2/PrismCascade

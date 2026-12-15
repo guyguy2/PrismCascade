@@ -1,0 +1,6 @@
+Initial release of Prism Cascade (1.0.0):
+- Six 16-bit isometric courses from Sunlit Courtyard to Prism Citadel
+- Three offline modes: Arcade Gauntlet, Course Time-Trial (1-3 Star Pars), and Practice
+- Four unlockable kinetic spheres: Cobalt Core, Quartz Glider, Magnetite Heavy, and Aero Brass
+- Relative Touch Trackball, Floating Stick, Tilt steering, and Pulse edge-grip/hop
+- 100% offline and ad-free with Left-Handed HUD, Reduced Motion, and High-Contrast Edges
