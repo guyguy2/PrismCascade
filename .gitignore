@@ -18,6 +18,10 @@ keystore.properties
 *.jks
 *.keystore
 *.p12
+*.p8
+*.cer
+*.crt
+*.mobileprovision
 *.pem
 *service-account*.json
 

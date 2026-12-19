@@ -42,6 +42,11 @@ class PrismInputController(
     private var trackballImpulse = Vec2(0f, 0f)
 
     private var recalibrateToastTimer: Float = 0f
+    private var viewLeftX: Float = 0f
+    private var viewBottomY: Float = 0f
+    private var viewWorldW: Float = 540f
+    private var viewTopHudBottomY: Float = 424f
+    private var viewSafeBottom: Float = 0f
     private val scratchColor = Color()
 
     fun layoutControls(
@@ -53,6 +58,12 @@ class PrismInputController(
         leftHandedHud: Boolean,
         controlMode: ControlMode,
     ) {
+        viewLeftX = leftX
+        viewBottomY = bottomY
+        viewWorldW = worldW
+        viewTopHudBottomY = topHudBottomY
+        viewSafeBottom = safeBottom
+
         val margin = 24f
         val pulseSize = 72f
         val pulseY = bottomY + maxOf(safeBottom + 16f, 36f)
@@ -110,8 +121,17 @@ class PrismInputController(
                 trackballActiveX = wx
                 trackballActiveY = wy
             } else {
-                stickAnchorX = wx.coerceIn(64f, 476f)
-                stickAnchorY = wy.coerceIn(64f, 360f)
+                val anchor = VirtualStickModel.clampAnchor(
+                    wx = wx,
+                    wy = wy,
+                    leftX = viewLeftX,
+                    bottomY = viewBottomY,
+                    worldW = viewWorldW,
+                    topHudBottomY = viewTopHudBottomY,
+                    safeBottom = viewSafeBottom,
+                )
+                stickAnchorX = anchor.x
+                stickAnchorY = anchor.y
                 stickKnobX = wx
                 stickKnobY = wy
             }

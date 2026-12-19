@@ -17,10 +17,12 @@ import org.robovm.objc.block.VoidBooleanBlock
 class IOSLauncher : IOSApplication.Delegate() {
     internal var iosApplication: IOSApplication? = null
         private set
+    private var iosBridge: IosPlatformBridge? = null
 
     override fun createApplication(): IOSApplication {
         val config = IOSApplicationConfiguration().apply {
-            useAccelerometer = true
+            // CoreMotion CMMotionManager in IosPlatformBridge replaces deprecated UIAccelerometer.
+            useAccelerometer = false
             useCompass = false
             useHaptics = false
             allowIpod = true
@@ -30,12 +32,12 @@ class IOSLauncher : IOSApplication.Delegate() {
             hdpiMode = HdpiMode.Logical
         }
         val (versionName, versionCode) = readBundleVersion()
-        val iosBridge = IosPlatformBridge()
+        val bridgeDriver = IosPlatformBridge().also { iosBridge = it }
         val bridge = PlatformBridge(
-            hapticDriver = iosBridge,
+            hapticDriver = bridgeDriver,
             safeInsetsPxProvider = { readSafeAreaInsets() },
             systemReducedMotionProvider = { readSystemReducedMotion() },
-            tiltVectorProvider = { iosBridge.readTiltSample() },
+            tiltVectorProvider = { bridgeDriver.readTiltSample() },
             appVersionName = versionName,
             appVersionCode = versionCode,
             rateAppSubtitle = "Rate Prism Cascade on the App Store",
@@ -45,11 +47,26 @@ class IOSLauncher : IOSApplication.Delegate() {
         return IOSApplication(PrismCascadeGdxGame(bridge = bridge), config).also { iosApplication = it }
     }
 
+    override fun didBecomeActive(application: UIApplication?) {
+        iosBridge?.resumeMotionIfNeeded()
+        super.didBecomeActive(application)
+    }
+
+    override fun willResignActive(application: UIApplication?) {
+        iosBridge?.stopMotionUpdates()
+        super.willResignActive(application)
+    }
+
     private fun openRateApp() {
         runOnMainThread {
             try {
-                @Suppress("DEPRECATION")
-                org.robovm.apple.storekit.SKStoreReviewController.requestReview()
+                val scene = iosApplication?.uiWindow?.windowScene
+                if (scene != null) {
+                    org.robovm.apple.storekit.SKStoreReviewController.requestReviewInScene(scene)
+                } else {
+                    @Suppress("DEPRECATION")
+                    org.robovm.apple.storekit.SKStoreReviewController.requestReview()
+                }
             } catch (_: Throwable) {
             }
         }

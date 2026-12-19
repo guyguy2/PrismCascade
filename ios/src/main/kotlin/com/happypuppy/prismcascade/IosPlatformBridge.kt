@@ -1,7 +1,7 @@
 package com.happypuppy.prismcascade
 
-import com.badlogic.gdx.Gdx
 import com.happypuppy.prismcascade.sim.TiltSample
+import org.robovm.apple.coremotion.CMMotionManager
 import org.robovm.apple.dispatch.DispatchQueue
 import org.robovm.apple.foundation.NSThread
 import org.robovm.apple.uikit.UIImpactFeedbackGenerator
@@ -15,6 +15,41 @@ class IosPlatformBridge : HapticDriver {
     private var mediumImpact: UIImpactFeedbackGenerator? = null
     private var rigidImpact: UIImpactFeedbackGenerator? = null
     private var notificationGenerator: UINotificationFeedbackGenerator? = null
+
+    private var motionRequested = false
+
+    private val motionManager: CMMotionManager? = try {
+        CMMotionManager().takeIf { it.isAccelerometerAvailable }?.apply {
+            accelerometerUpdateInterval = 1.0 / 60.0
+        }
+    } catch (_: Throwable) {
+        null
+    }
+
+    fun resumeMotionIfNeeded() {
+        if (!motionRequested) return
+        startMotionUpdates()
+    }
+
+    private fun startMotionUpdates() {
+        try {
+            val manager = motionManager ?: return
+            if (!manager.isAccelerometerActive) {
+                manager.startAccelerometerUpdates()
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun stopMotionUpdates() {
+        try {
+            val manager = motionManager ?: return
+            if (manager.isAccelerometerActive) {
+                manager.stopAccelerometerUpdates()
+            }
+        } catch (_: Throwable) {
+        }
+    }
 
     override fun trigger(kind: HapticKind) {
         if (NSThread.isCurrentThreadMainThread()) {
@@ -30,11 +65,22 @@ class IosPlatformBridge : HapticDriver {
     }
 
     fun readTiltSample(): TiltSample {
+        motionRequested = true
         return try {
-            // libGDX iOS backend maps CoreMotion accelerometer in G units (-1..1 for 90 deg)
-            val gx = (-Gdx.input.accelerometerX / 9.81f).coerceIn(-1f, 1f)
-            val gy = (-Gdx.input.accelerometerY / 9.81f).coerceIn(-1f, 1f)
-            TiltSample(x = gx, y = gy, available = true)
+            val manager = motionManager ?: return TiltSample()
+            if (!manager.isAccelerometerActive) {
+                manager.startAccelerometerUpdates()
+            }
+            val data = manager.accelerometerData ?: return TiltSample()
+            val accel = data.acceleration
+            // CoreMotion reports acceleration in G units: in portrait, tilting right gives +X
+            // and tilting forward (top edge down) gives more negative Y, matching AndroidPlatformBridge
+            // and TiltCalibrationModel.neutralY.
+            TiltSample(
+                x = accel.x.toFloat().coerceIn(-1f, 1f),
+                y = accel.y.toFloat().coerceIn(-1f, 1f),
+                available = true,
+            )
         } catch (_: Throwable) {
             TiltSample()
         }

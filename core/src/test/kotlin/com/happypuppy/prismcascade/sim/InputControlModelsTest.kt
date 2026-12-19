@@ -82,4 +82,55 @@ class InputControlModelsTest {
         assertEquals(0f, out.x, 0.0001f)
         assertEquals(0f, out.y, 0.0001f)
     }
+
+    @Test
+    fun virtualStickAnchorClampSupportsWideIpadAndTallIphoneViewports() {
+        // Wide iPad (~3:4 under ExtendViewport(540, 960)): leftX = -90, worldW = 720
+        val ipadRight = VirtualStickModel.clampAnchor(
+            wx = 620f,
+            wy = 220f,
+            leftX = -90f,
+            bottomY = 0f,
+            worldW = 720f,
+            topHudBottomY = 820f,
+            safeBottom = 20f,
+        )
+        assertEquals(566f, ipadRight.x, 0.001f)
+        assertEquals(220f, ipadRight.y, 0.001f)
+
+        val ipadLeft = VirtualStickModel.clampAnchor(
+            wx = -80f,
+            wy = 220f,
+            leftX = -90f,
+            bottomY = 0f,
+            worldW = 720f,
+            topHudBottomY = 820f,
+            safeBottom = 20f,
+        )
+        assertEquals(-26f, ipadLeft.x, 0.001f)
+
+        // Tall iPhone (~19.5:9 under ExtendViewport(540, 960)): bottomY = -105, safeBottom = 34
+        val iphoneLow = VirtualStickModel.clampAnchor(
+            wx = 180f,
+            wy = -100f,
+            leftX = 0f,
+            bottomY = -105f,
+            worldW = 540f,
+            topHudBottomY = 920f,
+            safeBottom = 34f,
+        )
+        assertEquals(180f, iphoneLow.x, 0.001f)
+        assertEquals(-23f, iphoneLow.y, 0.001f)
+
+        val iphoneMid = VirtualStickModel.clampAnchor(
+            wx = 200f,
+            wy = 500f,
+            leftX = 0f,
+            bottomY = -105f,
+            worldW = 540f,
+            topHudBottomY = 920f,
+            safeBottom = 34f,
+        )
+        assertEquals(500f, iphoneMid.y, 0.001f)
+    }
 }

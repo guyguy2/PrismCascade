@@ -35,6 +35,22 @@ object VirtualStickModel {
         val clampedRatio = ((dist - deadzone) / (MAX_RADIUS_U - deadzone)).coerceIn(0f, 1f)
         return Vec2((dx / dist) * clampedRatio, (dy / dist) * clampedRatio)
     }
+
+    fun clampAnchor(
+        wx: Float,
+        wy: Float,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        topHudBottomY: Float,
+        safeBottom: Float,
+    ): Vec2 {
+        val minX = leftX + MAX_RADIUS_U
+        val maxX = maxOf(minX, leftX + worldW - MAX_RADIUS_U)
+        val minY = bottomY + maxOf(safeBottom + 48f, MAX_RADIUS_U)
+        val maxY = maxOf(minY, topHudBottomY - MAX_RADIUS_U)
+        return Vec2(wx.coerceIn(minX, maxX), wy.coerceIn(minY, maxY))
+    }
 }
 
 class TiltCalibrationModel {
