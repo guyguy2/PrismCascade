@@ -1,4 +1,4 @@
-Prism Cascade is a 16-bit isometric kinetic arcade game built for crisp touch precision. Guide your kinetic sphere across six elevated heightmap courses packed with banked turns, sloped ramps, moving shuttles, boost pads, and hazards - completely offline and ad-free.
+Prism Cascade is a 16-bit isometric kinetic arcade game built for crisp touch precision. Guide your kinetic sphere across six elevated heightmap courses packed with banked turns, sloped ramps, moving shuttles, boost pads, and hazards - offline-first, with no ads.
 
 SIX ISOMETRIC HEIGHTMAP COURSES
 - Cascade through Sunlit Courtyard, Cobalt Switchbacks, Frostfang Viaduct, Skyforge Catwalks, Mire & Magnetics, and Prism Citadel.
@@ -25,7 +25,7 @@ HAZARDS & PICKUPS
 - Outmaneuver patrolling Steel Rams, Corrosive Slimes, Chaser Orbs, and Gust Fans.
 - Collect Chrono Shards (+3.0 s), Shield Prisms, and Overdrive Rings to shave seconds off your best runs.
 
-ACCESSIBLE & 100% OFFLINE
+ACCESSIBLE, 100% OFFLINE & AD-FREE
 - Includes Left-Handed HUD, Reduced Motion, High-Contrast Edges, adjustable Trackball Sensitivity, and auto-pause on background.
 - Zero ads, zero accounts, zero tracking, and zero internet permission required.
 
