@@ -8,6 +8,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
+enum class PulseAction {
+    HOP,
+    GRIP,
+}
+
 class SphereState(
     var wx: Float = 0f,
     var wy: Float = 0f,
@@ -21,6 +26,7 @@ class SphereState(
     var shatterTimer: Float = 0f,
     var coyoteTimer: Float = 0f,
     var pulseCooldownTimer: Float = 0f,
+    var pulseBufferTimer: Float = 0f,
     var gripPulseTimer: Float = 0f,
     var catapultLockTimer: Float = 0f,
     var shieldTimer: Float = 0f,
@@ -42,6 +48,7 @@ class SphereState(
         shatterTimer = 0f
         coyoteTimer = 0f
         pulseCooldownTimer = 0f
+        pulseBufferTimer = 0f
         gripPulseTimer = 0f
         catapultLockTimer = 0f
         shieldTimer = 0f
@@ -60,13 +67,17 @@ object SpherePhysics {
     const val GRAVITY = 28.0f
     const val STEP_CLIMB_MAX = 0.32f
     const val MAX_HORIZ_SPEED = 18.5f
-    const val BASE_ACCEL = 16.5f
+    const val BASE_ACCEL = 25.0f
     const val WALL_RESTITUTION = 0.48f
     const val LANDING_RESTITUTION = 0.28f
     const val LANDING_BOUNCE_MIN = 3.2f
     const val AIR_STEER_BASE = 0.32f
-    const val PULSE_HOP_VZ = 5.8f
-    const val PULSE_GRIP_DURATION = 0.25f
+    const val PULSE_HOP_VZ = 6.6f
+    const val PULSE_HOP_SPEED_THRESHOLD = 2.2f
+    const val PULSE_GRIP_DURATION = 0.35f
+    const val PULSE_GRIP_DAMP_MULT = 2.4f
+    const val COYOTE_DURATION = 0.12f
+    const val PULSE_BUFFER_DURATION = 0.15f
     const val CATAPULT_VZ = 11.8f
     const val CATAPULT_FWD_ASSIST = 2.5f
     const val CATAPULT_LOCK = 0.35f
@@ -79,6 +90,29 @@ object SpherePhysics {
     private val RADIAL_COS = FloatArray(8) { i -> cos(i * Math.PI / 4.0).toFloat() }
     private val RADIAL_SIN = FloatArray(8) { i -> sin(i * Math.PI / 4.0).toFloat() }
 
+    fun predictPulseAction(sphere: SphereState): PulseAction {
+        return if (sphere.horizSpeed() >= PULSE_HOP_SPEED_THRESHOLD || !sphere.grounded) {
+            PulseAction.HOP
+        } else {
+            PulseAction.GRIP
+        }
+    }
+
+    fun requestPulse(
+        sphere: SphereState,
+        profile: SphereProfile,
+        events: MutableList<SimEvent>,
+    ): Boolean {
+        if (triggerPulse(sphere, profile, events)) {
+            sphere.pulseBufferTimer = 0f
+            return true
+        }
+        if (!sphere.shattered) {
+            sphere.pulseBufferTimer = PULSE_BUFFER_DURATION
+        }
+        return false
+    }
+
     fun triggerPulse(
         sphere: SphereState,
         profile: SphereProfile,
@@ -89,7 +123,7 @@ object SpherePhysics {
 
         sphere.pulseCooldownTimer = profile.pulseCooldown
         val speed = sphere.horizSpeed()
-        if (speed >= 2.2f || (!sphere.grounded && sphere.coyoteTimer > 0f)) {
+        if (speed >= PULSE_HOP_SPEED_THRESHOLD || (!sphere.grounded && sphere.coyoteTimer > 0f)) {
             sphere.vz = PULSE_HOP_VZ
             sphere.grounded = false
             sphere.coyoteTimer = 0f
@@ -149,6 +183,7 @@ object SpherePhysics {
         events: MutableList<SimEvent>,
     ) {
         sphere.pulseCooldownTimer = max(0f, sphere.pulseCooldownTimer - subDt)
+        sphere.pulseBufferTimer = max(0f, sphere.pulseBufferTimer - subDt)
         sphere.gripPulseTimer = max(0f, sphere.gripPulseTimer - subDt)
         sphere.catapultLockTimer = max(0f, sphere.catapultLockTimer - subDt)
         sphere.shieldTimer = max(0f, sphere.shieldTimer - subDt)
@@ -159,12 +194,16 @@ object SpherePhysics {
         if (sphere.grounded) {
             if (!currentSample.solid || sphere.wz > currentSample.z + STEP_CLIMB_MAX + 0.05f) {
                 sphere.grounded = false
-                sphere.coyoteTimer = 0.08f
+                sphere.coyoteTimer = COYOTE_DURATION
             } else {
-                sphere.coyoteTimer = 0.08f
+                sphere.coyoteTimer = COYOTE_DURATION
             }
         } else {
             sphere.coyoteTimer = max(0f, sphere.coyoteTimer - subDt)
+        }
+
+        if (sphere.pulseBufferTimer > 0f && triggerPulse(sphere, profile, events)) {
+            sphere.pulseBufferTimer = 0f
         }
 
         val gustFactor = if (sphere.gripPulseTimer > 0f) 0.35f / profile.massMult else 1f / profile.massMult
@@ -255,7 +294,7 @@ object SpherePhysics {
             sphere.vx += ax * subDt
             sphere.vy += ay * subDt
 
-            val pulseBrakeBoost = if (sphere.gripPulseTimer > 0f) 2.0f * profile.brakeDampingMult else 1.0f
+            val pulseBrakeBoost = if (sphere.gripPulseTimer > 0f) PULSE_GRIP_DAMP_MULT * profile.brakeDampingMult else 1.0f
             val gripBoost = profile.gripMult
             val damp = exp(-dragMult * gripBoost * pulseBrakeBoost * subDt)
             sphere.vx *= damp
@@ -312,8 +351,16 @@ object SpherePhysics {
                 sphere.wz = postSample.z
                 val bounceSpeed = impactNormal * LANDING_RESTITUTION
                 if (bounceSpeed > 1.35f) {
-                    sphere.vz = bounceSpeed
-                    sphere.grounded = false
+                    if (sphere.pulseBufferTimer > 0f && sphere.pulseCooldownTimer <= 0f) {
+                        sphere.grounded = true
+                        sphere.coyoteTimer = COYOTE_DURATION
+                        if (triggerPulse(sphere, profile, events)) {
+                            sphere.pulseBufferTimer = 0f
+                        }
+                    } else {
+                        sphere.vz = bounceSpeed
+                        sphere.grounded = false
+                    }
                 } else {
                     sphere.vz = postSample.platformVz
                     sphere.grounded = true

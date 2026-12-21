@@ -127,7 +127,7 @@ class PrismHudAndModals(
         safeBottom: Float,
     ): Float {
         val topY = bottomY + worldH - safeTop
-        val hudBottomY = topY - 58f
+        val hudBottomY = topY - 70f
         val centerX = leftX + worldW * 0.5f
 
         when (engine.phase) {
@@ -177,11 +177,11 @@ class PrismHudAndModals(
         hudBottomY: Float,
         worldW: Float,
     ) {
-        val barH = 56f
+        val barH = 68f
         val barY = topY - barH
-        btnPause.set(leftX + worldW - 72f, barY + 4f, 64f, 48f)
+        btnPause.set(leftX + worldW - 68f, barY + 8f, 56f, 52f)
         if (engine.mode == GameMode.PRACTICE) {
-            btnResetCp.set(leftX + 12f, hudBottomY - 56f, 128f, 48f)
+            btnResetCp.set(leftX + 12f, hudBottomY - 58f, 140f, 48f)
         } else {
             btnResetCp.set(0f, 0f, 0f, 0f)
         }
@@ -193,7 +193,12 @@ class PrismHudAndModals(
         shapes.color = GameUiPalette.BORDER_SUBTLE
         shapes.rect(leftX, barY, worldW, 2f)
 
-        GameUiPrimitives.drawButtonFilled(shapes, btnPause, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, btnPause, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 12f)
+        // Crisp pause icon (||) per icons-over-text HUD standard
+        val px = btnPause.x + btnPause.w * 0.5f
+        val py = btnPause.y + btnPause.h * 0.5f
+        GameUiPrimitives.drawRoundedRectFilled(shapes, px - 9f, py - 11f, 6f, 22f, 2f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, px + 3f, py - 11f, 6f, 22f, 2f, GameUiPalette.TEXT_PRIMARY)
         if (btnResetCp.w > 0f) {
             GameUiPrimitives.drawButtonFilled(shapes, btnResetCp, GameUiPalette.SURFACE_HUD, GameUiPalette.BORDER_SUBTLE, 999f)
         }
@@ -204,7 +209,7 @@ class PrismHudAndModals(
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
             engine.currentCourse.shortCode,
-            leftX + 14f, cy + 9f,
+            leftX + 14f, cy + 12f,
             scale = 0.45f * fontScaleFactor,
             color = GameUiPalette.ACCENT_PRIMARY,
         )
@@ -216,8 +221,8 @@ class PrismHudAndModals(
         GameUiPrimitives.drawLeftText(
             batch, font, layout,
             statusStr,
-            leftX + 14f, cy - 11f,
-            scale = 0.38f * fontScaleFactor,
+            leftX + 14f, cy - 12f,
+            scale = 0.36f * fontScaleFactor,
             color = if (engine.sphere.hasShield) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
         )
 
@@ -232,20 +237,13 @@ class PrismHudAndModals(
             engine.mode == GameMode.PRACTICE -> GameUiPalette.ACCENT_SUCCESS
             else -> GameUiPalette.TEXT_PRIMARY
         }
+        val clockScale = if (engine.mode == GameMode.PRACTICE) 0.56f else 0.78f
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             centerText,
-            leftX + worldW * 0.52f, cy,
-            scale = 0.72f * fontScaleFactor,
+            leftX + worldW * 0.62f, cy,
+            scale = clockScale * fontScaleFactor,
             color = clockColor,
-        )
-
-        GameUiPrimitives.drawCenteredText(
-            batch, font, layout,
-            "PAUSE",
-            btnPause.x + btnPause.w * 0.5f, btnPause.y + btnPause.h * 0.5f,
-            scale = 0.44f * fontScaleFactor,
-            color = GameUiPalette.TEXT_PRIMARY,
         )
 
         if (btnResetCp.w > 0f) {
@@ -253,7 +251,7 @@ class PrismHudAndModals(
                 batch, font, layout,
                 "CP RESET",
                 btnResetCp.x + btnResetCp.w * 0.5f, btnResetCp.y + btnResetCp.h * 0.5f,
-                scale = 0.44f * fontScaleFactor,
+                scale = 0.46f * fontScaleFactor,
                 color = GameUiPalette.TEXT_PRIMARY,
             )
         }
@@ -274,21 +272,21 @@ class PrismHudAndModals(
         safeBottom: Float,
     ) {
         val centerX = leftX + worldW * 0.5f
-        val cardW = minOf(440f, worldW - 36f)
-        val cardH = 468f
-        val cardY = bottomY + maxOf(safeBottom + 24f, (worldH - cardH) * 0.18f)
+        val cardW = minOf(464f, worldW - 28f)
+        val cardH = 492f
+        val cardY = bottomY + maxOf(safeBottom + 24f, (worldH - cardH) * 0.16f)
         cardRect.set(centerX - cardW * 0.5f, cardY, cardW, cardH)
 
         val pad = 20f
         val innerW = cardW - pad * 2f
         val colW = (innerW - 12f) * 0.5f
-        val topHeaderY = cardY + cardH - 166f
-        btnGauntlet.set(cardRect.x + pad, topHeaderY - 58f, innerW, 56f)
-        btnTrial.set(cardRect.x + pad, btnGauntlet.y - 62f, colW, 52f)
-        btnPractice.set(cardRect.x + pad + colW + 12f, btnGauntlet.y - 62f, colW, 52f)
-        btnHangar.set(cardRect.x + pad, btnTrial.y - 58f, colW, 48f)
-        btnSettings.set(cardRect.x + pad + colW + 12f, btnTrial.y - 58f, colW, 48f)
-        btnAbout.set(cardRect.x + pad, btnHangar.y - 56f, innerW, 48f)
+        val topHeaderY = cardY + cardH - 182f
+        btnGauntlet.set(cardRect.x + pad, topHeaderY - 60f, innerW, 58f)
+        btnTrial.set(cardRect.x + pad, btnGauntlet.y - 66f, colW, 54f)
+        btnPractice.set(cardRect.x + pad + colW + 12f, btnGauntlet.y - 66f, colW, 54f)
+        btnHangar.set(cardRect.x + pad, btnTrial.y - 62f, colW, 50f)
+        btnSettings.set(cardRect.x + pad + colW + 12f, btnTrial.y - 62f, colW, 50f)
+        btnAbout.set(cardRect.x + pad, btnHangar.y - 60f, innerW, 48f)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -305,22 +303,22 @@ class PrismHudAndModals(
 
         batch.begin()
         val emblemSize = 84f
-        val emblemY = topHeaderY + 62f
+        val emblemY = topHeaderY + 74f
         batch.draw(sprites.emblemTitleSphere, centerX - emblemSize * 0.5f, emblemY, emblemSize, emblemSize)
 
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "PRISM CASCADE",
-            centerX, emblemY - 12f,
-            scale = 0.88f * fontScaleFactor,
+            centerX, emblemY - 14f,
+            scale = 0.96f * fontScaleFactor,
             color = GameUiPalette.TEXT_PRIMARY,
         )
         val summaryStr = "BEST ${engine.records.bestGauntletScore}  |  STARS ${engine.records.totalStars}/18"
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             summaryStr,
-            centerX, emblemY - 40f,
-            scale = 0.46f * fontScaleFactor,
+            centerX, emblemY - 48f,
+            scale = 0.48f * fontScaleFactor,
             color = GameUiPalette.ACCENT_WARN,
         )
 
@@ -328,42 +326,42 @@ class PrismHudAndModals(
             batch, font, layout,
             "ARCADE GAUNTLET",
             btnGauntlet.x + btnGauntlet.w * 0.5f, btnGauntlet.y + btnGauntlet.h * 0.5f,
-            scale = 0.64f * fontScaleFactor,
+            scale = 0.66f * fontScaleFactor,
             color = GameUiPalette.BG_CANVAS,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "TIME-TRIAL",
             btnTrial.x + btnTrial.w * 0.5f, btnTrial.y + btnTrial.h * 0.5f,
-            scale = 0.52f * fontScaleFactor,
+            scale = 0.54f * fontScaleFactor,
             color = GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "PRACTICE",
             btnPractice.x + btnPractice.w * 0.5f, btnPractice.y + btnPractice.h * 0.5f,
-            scale = 0.52f * fontScaleFactor,
+            scale = 0.54f * fontScaleFactor,
             color = GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "SPHERE HANGAR",
             btnHangar.x + btnHangar.w * 0.5f, btnHangar.y + btnHangar.h * 0.5f,
-            scale = 0.46f * fontScaleFactor,
+            scale = 0.48f * fontScaleFactor,
             color = GameUiPalette.ACCENT_WARN,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "SETTINGS",
             btnSettings.x + btnSettings.w * 0.5f, btnSettings.y + btnSettings.h * 0.5f,
-            scale = 0.46f * fontScaleFactor,
+            scale = 0.48f * fontScaleFactor,
             color = GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "ABOUT PRISM CASCADE",
             btnAbout.x + btnAbout.w * 0.5f, btnAbout.y + btnAbout.h * 0.5f,
-            scale = 0.44f * fontScaleFactor,
+            scale = 0.48f * fontScaleFactor,
             color = GameUiPalette.TEXT_SECONDARY,
         )
         batch.end()
@@ -383,15 +381,15 @@ class PrismHudAndModals(
         safeBottom: Float,
     ) {
         val centerX = leftX + worldW * 0.5f
-        val cardW = minOf(480f, worldW - 24f)
+        val cardW = minOf(504f, worldW - 20f)
         val topY = bottomY + worldH - safeTop - 16f
         val cardBottom = bottomY + safeBottom + 16f
         cardRect.set(centerX - cardW * 0.5f, cardBottom, cardW, topY - cardBottom)
 
         btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, 96f, 48f)
-        val listTop = btnBack.y - 16f
-        val rowH = 74f
-        val gap = 10f
+        val listTop = btnBack.y - 18f
+        val rowH = 84f
+        val gap = 12f
         for (i in 0 until CourseCatalog.COURSE_COUNT) {
             courseRects[i].set(cardRect.x + 16f, listTop - (i + 1) * rowH - i * gap, cardW - 32f, rowH)
         }
@@ -413,13 +411,13 @@ class PrismHudAndModals(
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "BACK",
             btnBack.x + btnBack.w * 0.5f, btnBack.y + btnBack.h * 0.5f,
-            scale = 0.48f * fontScaleFactor,
+            scale = 0.50f * fontScaleFactor,
         )
         val heading = if (pendingCourseMode == GameMode.PRACTICE) "PRACTICE MODE" else "COURSE TIME-TRIAL"
         GameUiPrimitives.drawLeftText(
             batch, font, layout, heading,
             btnBack.x + btnBack.w + 16f, btnBack.y + btnBack.h * 0.5f,
-            scale = 0.60f * fontScaleFactor, color = GameUiPalette.ACCENT_PRIMARY,
+            scale = 0.62f * fontScaleFactor, color = GameUiPalette.ACCENT_PRIMARY,
         )
 
         for (i in 0 until CourseCatalog.COURSE_COUNT) {
@@ -430,28 +428,28 @@ class PrismHudAndModals(
             val stars = engine.records.courseStars[i]
             GameUiPrimitives.drawLeftText(
                 batch, font, layout, "${c.number}. ${c.title}",
-                r.x + 14f, r.y + r.h * 0.66f,
+                r.x + 14f, r.y + r.h * 0.69f,
                 scale = 0.52f * fontScaleFactor,
                 color = if (unlocked) GameUiPalette.TEXT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
             )
-            val sub = if (unlocked) "${c.subtitle}  |  PAR ${c.parSeconds.toInt()}s" else "LOCKED - CLEAR COURSE ${c.number - 1}"
+            val sub = if (unlocked) "${c.subtitle} | PAR ${c.parSeconds.toInt()}s" else "LOCKED - CLEAR COURSE ${c.number - 1}"
             GameUiPrimitives.drawLeftText(
                 batch, font, layout, sub,
-                r.x + 14f, r.y + r.h * 0.30f,
-                scale = 0.38f * fontScaleFactor, color = GameUiPalette.TEXT_SECONDARY,
+                r.x + 14f, r.y + r.h * 0.28f,
+                scale = 0.36f * fontScaleFactor, color = GameUiPalette.TEXT_SECONDARY,
             )
             if (unlocked) {
                 val starText = "*".repeat(stars) + "-".repeat(3 - stars)
                 GameUiPrimitives.drawRightText(
                     batch, font, layout, starText,
-                    r.x + r.w - 14f, r.y + r.h * 0.66f,
-                    scale = 0.52f * fontScaleFactor, color = GameUiPalette.ACCENT_WARN,
+                    r.x + r.w - 14f, r.y + r.h * 0.69f,
+                    scale = 0.54f * fontScaleFactor, color = GameUiPalette.ACCENT_WARN,
                 )
                 val bestStr = if (best > 0f) formatTimeSec(best) else "--.- s"
                 GameUiPrimitives.drawRightText(
                     batch, font, layout, bestStr,
-                    r.x + r.w - 14f, r.y + r.h * 0.30f,
-                    scale = 0.42f * fontScaleFactor, color = GameUiPalette.ACCENT_SUCCESS,
+                    r.x + r.w - 14f, r.y + r.h * 0.28f,
+                    scale = 0.44f * fontScaleFactor, color = GameUiPalette.ACCENT_SUCCESS,
                 )
             }
         }
@@ -472,15 +470,15 @@ class PrismHudAndModals(
         safeBottom: Float,
     ) {
         val centerX = leftX + worldW * 0.5f
-        val cardW = minOf(480f, worldW - 24f)
+        val cardW = minOf(504f, worldW - 20f)
         val topY = bottomY + worldH - safeTop - 16f
         val cardBottom = bottomY + safeBottom + 16f
         cardRect.set(centerX - cardW * 0.5f, cardBottom, cardW, topY - cardBottom)
 
         btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, 96f, 48f)
         val listTop = btnBack.y - 18f
-        val rowH = 114f
-        val gap = 12f
+        val rowH = 132f
+        val gap = 14f
         val allTypes = SphereType.entries
         for (i in allTypes.indices) {
             sphereRects[i].set(cardRect.x + 16f, listTop - (i + 1) * rowH - i * gap, cardW - 32f, rowH)
@@ -504,15 +502,15 @@ class PrismHudAndModals(
             // Mini stat bars (Accel, Grip, Toughness)
             val p = st.profile()
             val r = sphereRects[i]
-            val barX = r.x + 80f
-            val barMaxW = 140f
+            val barX = r.x + 82f
+            val barMaxW = 190f
             val values = floatArrayOf((p.accelMult / 1.25f), (p.gripMult / 1.25f), (p.shatterSpeed / 15f))
             for (b in 0 until 3) {
-                val by = r.y + 42f - b * 14f
+                val by = r.y + 52f - b * 20f
                 shapes.color = GameUiPalette.BG_CANVAS
-                shapes.rect(barX + 76f, by, barMaxW, 7f)
+                shapes.rect(barX + 92f, by - 2f, barMaxW, 9f)
                 shapes.color = if (unlocked) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY
-                shapes.rect(barX + 76f, by, barMaxW * values[b].coerceIn(0.2f, 1f), 7f)
+                shapes.rect(barX + 92f, by - 2f, barMaxW * values[b].coerceIn(0.2f, 1f), 9f)
             }
         }
         shapes.end()
@@ -521,12 +519,12 @@ class PrismHudAndModals(
         GameUiPrimitives.drawCenteredText(
             batch, font, layout, "BACK",
             btnBack.x + btnBack.w * 0.5f, btnBack.y + btnBack.h * 0.5f,
-            scale = 0.48f * fontScaleFactor,
+            scale = 0.50f * fontScaleFactor,
         )
         GameUiPrimitives.drawLeftText(
             batch, font, layout, "SPHERE HANGAR (${engine.records.totalStars} STARS)",
             btnBack.x + btnBack.w + 14f, btnBack.y + btnBack.h * 0.5f,
-            scale = 0.56f * fontScaleFactor, color = GameUiPalette.ACCENT_WARN,
+            scale = 0.52f * fontScaleFactor, color = GameUiPalette.ACCENT_WARN,
         )
 
         for (i in allTypes.indices) {
@@ -538,19 +536,19 @@ class PrismHudAndModals(
 
             val tex = sprites.sphereTexture(st)
             if (!unlocked) batch.setColor(0.45f, 0.45f, 0.55f, 0.7f) else batch.setColor(1f, 1f, 1f, 1f)
-            batch.draw(tex, r.x + 14f, r.y + (r.h - 48f) * 0.5f, 48f, 48f)
+            batch.draw(tex, r.x + 14f, r.y + (r.h - 54f) * 0.5f, 54f, 54f)
             batch.setColor(1f, 1f, 1f, 1f)
 
             GameUiPrimitives.drawLeftText(
                 batch, font, layout, p.displayName,
-                r.x + 80f, r.y + r.h - 24f,
-                scale = 0.54f * fontScaleFactor,
+                r.x + 82f, r.y + r.h - 24f,
+                scale = 0.56f * fontScaleFactor,
                 color = if (unlocked) GameUiPalette.TEXT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
             )
             GameUiPrimitives.drawLeftText(
                 batch, font, layout, p.roleTag,
-                r.x + 80f, r.y + r.h - 46f,
-                scale = 0.38f * fontScaleFactor,
+                r.x + 82f, r.y + r.h - 50f,
+                scale = 0.44f * fontScaleFactor,
                 color = GameUiPalette.TEXT_SECONDARY,
             )
 
@@ -558,8 +556,8 @@ class PrismHudAndModals(
             for (b in 0 until 3) {
                 GameUiPrimitives.drawLeftText(
                     batch, font, layout, labels[b],
-                    r.x + 80f, r.y + 45f - b * 14f,
-                    scale = 0.33f * fontScaleFactor,
+                    r.x + 82f, r.y + 54f - b * 20f,
+                    scale = 0.42f * fontScaleFactor,
                     color = GameUiPalette.TEXT_SECONDARY,
                 )
             }
@@ -597,15 +595,15 @@ class PrismHudAndModals(
         centerX: Float,
     ) {
         val showRecal = engine.settings.controlMode == ControlMode.TILT
-        val cardW = minOf(410f, worldW - 40f)
-        val cardH = if (showRecal) 432f else 372f
+        val cardW = minOf(440f, worldW - 32f)
+        val cardH = if (showRecal) 476f else 416f
         val cardY = bottomY + (worldH - cardH) * 0.5f
         cardRect.set(centerX - cardW * 0.5f, cardY, cardW, cardH)
         val bw = cardW - 48f
         val bx = cardRect.x + 24f
-        btnModalPrimary.set(bx, cardY + cardH - 142f, bw, 54f)
-        btnModalSecondary.set(bx, btnModalPrimary.y - 62f, bw, 50f)
-        var nextY = btnModalSecondary.y - 58f
+        btnModalPrimary.set(bx, cardY + cardH - 182f, bw, 56f)
+        btnModalSecondary.set(bx, btnModalPrimary.y - 64f, bw, 52f)
+        var nextY = btnModalSecondary.y - 60f
         if (showRecal) {
             btnModalFifth.set(bx, nextY, bw, 48f)
             nextY -= 58f
@@ -627,13 +625,14 @@ class PrismHudAndModals(
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PAUSED", centerX, cardY + cardH - 36f, 0.72f * fontScaleFactor)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, engine.currentCourse.title, centerX, cardY + cardH - 68f, 0.44f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", centerX, btnModalPrimary.y + 27f, 0.58f * fontScaleFactor, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESTART COURSE", centerX, btnModalSecondary.y + 25f, 0.50f * fontScaleFactor)
-        if (showRecal) GameUiPrimitives.drawCenteredText(batch, font, layout, "RECALIBRATE TILT", centerX, btnModalFifth.y + 24f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", centerX, btnModalTertiary.y + 24f, 0.48f * fontScaleFactor)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX, btnModalQuaternary.y + 24f, 0.48f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PAUSED", centerX, cardY + cardH - 36f, 0.78f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, engine.currentCourse.title, centerX, cardY + cardH - 72f, 0.50f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PULSE: MOVING = HOP, SLOW = GRIP", centerX, cardY + cardH - 102f, 0.42f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", centerX, btnModalPrimary.y + 28f, 0.62f * fontScaleFactor, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESTART COURSE", centerX, btnModalSecondary.y + 26f, 0.54f * fontScaleFactor)
+        if (showRecal) GameUiPrimitives.drawCenteredText(batch, font, layout, "RECALIBRATE TILT", centerX, btnModalFifth.y + 24f, 0.50f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", centerX, btnModalTertiary.y + 24f, 0.50f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX, btnModalQuaternary.y + 24f, 0.50f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
         batch.end()
     }
 
@@ -649,14 +648,14 @@ class PrismHudAndModals(
         worldH: Float,
         centerX: Float,
     ) {
-        val cardW = minOf(410f, worldW - 40f)
-        val cardH = 340f
+        val cardW = minOf(440f, worldW - 32f)
+        val cardH = 368f
         val cardY = bottomY + (worldH - cardH) * 0.5f
         cardRect.set(centerX - cardW * 0.5f, cardY, cardW, cardH)
         val bw = cardW - 48f
         val bx = cardRect.x + 24f
-        btnModalPrimary.set(bx, cardY + 86f, bw, 54f)
-        btnModalSecondary.set(bx, cardY + 24f, bw, 48f)
+        btnModalPrimary.set(bx, cardY + 90f, bw, 56f)
+        btnModalSecondary.set(bx, cardY + 24f, bw, 50f)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_SUCCESS)
         GameUiPrimitives.enableAlphaBlend()
@@ -666,12 +665,12 @@ class PrismHudAndModals(
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "COURSE CLEAR!", centerX, cardY + cardH - 38f, 0.72f * fontScaleFactor, GameUiPalette.ACCENT_SUCCESS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, engine.currentCourse.title, centerX, cardY + cardH - 68f, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "COURSE CLEAR!", centerX, cardY + cardH - 40f, 0.72f * fontScaleFactor, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, engine.currentCourse.title, centerX, cardY + cardH - 76f, 0.50f * fontScaleFactor)
 
         val starsStr = "STARS: ${"*".repeat(engine.lastCourseStarsEarned)}  (${engine.lastCourseStarsEarned}/3)"
-        GameUiPrimitives.drawCenteredText(batch, font, layout, starsStr, centerX, cardY + cardH - 104f, 0.54f * fontScaleFactor, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "CLEAR TIME: ${formatTimeSec(engine.courseElapsedSec)}", centerX, cardY + cardH - 134f, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, starsStr, centerX, cardY + cardH - 114f, 0.54f * fontScaleFactor, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "CLEAR TIME: ${formatTimeSec(engine.courseElapsedSec)}", centerX, cardY + cardH - 148f, 0.50f * fontScaleFactor)
 
         val subLine = when {
             engine.mode == GameMode.ARCADE_GAUNTLET -> "TIME BANK: ${formatTimeSec(engine.timeRemainingSec)}"
@@ -680,11 +679,11 @@ class PrismHudAndModals(
             else -> "PAR: ${engine.currentCourse.parSeconds.toInt()}.0 s"
         }
         val subCol = if (engine.lastClearWasNewBest) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY
-        GameUiPrimitives.drawCenteredText(batch, font, layout, subLine, centerX, cardY + cardH - 162f, 0.44f * fontScaleFactor, subCol)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, subLine, centerX, cardY + cardH - 180f, 0.48f * fontScaleFactor, subCol)
 
         val primaryLabel = if (engine.mode == GameMode.ARCADE_GAUNTLET) "NEXT COURSE" else "PLAY AGAIN"
-        GameUiPrimitives.drawCenteredText(batch, font, layout, primaryLabel, centerX, btnModalPrimary.y + 27f, 0.58f * fontScaleFactor, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX, btnModalSecondary.y + 24f, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, primaryLabel, centerX, btnModalPrimary.y + 28f, 0.60f * fontScaleFactor, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX, btnModalSecondary.y + 25f, 0.50f * fontScaleFactor)
         batch.end()
     }
 
@@ -702,14 +701,14 @@ class PrismHudAndModals(
     ) {
         val clearedAll = engine.coursesClearedInRun >= CourseCatalog.COURSE_COUNT
         val accent = if (clearedAll) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.ACCENT_DANGER
-        val cardW = minOf(410f, worldW - 40f)
-        val cardH = 340f
+        val cardW = minOf(440f, worldW - 32f)
+        val cardH = 368f
         val cardY = bottomY + (worldH - cardH) * 0.5f
         cardRect.set(centerX - cardW * 0.5f, cardY, cardW, cardH)
         val bw = cardW - 48f
         val bx = cardRect.x + 24f
-        btnModalPrimary.set(bx, cardY + 86f, bw, 54f)
-        btnModalSecondary.set(bx, cardY + 24f, bw, 48f)
+        btnModalPrimary.set(bx, cardY + 90f, bw, 56f)
+        btnModalSecondary.set(bx, cardY + 24f, bw, 50f)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, accent)
         GameUiPrimitives.enableAlphaBlend()
@@ -720,13 +719,13 @@ class PrismHudAndModals(
 
         batch.begin()
         val title = if (clearedAll) "CITADEL CONQUERED!" else "TIME EXPIRED"
-        GameUiPrimitives.drawCenteredText(batch, font, layout, title, centerX, cardY + cardH - 38f, 0.68f * fontScaleFactor, accent)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE: ${engine.gauntletScore}", centerX, cardY + cardH - 84f, 0.64f * fontScaleFactor)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "COURSES CLEARED: ${engine.coursesClearedInRun}/6", centerX, cardY + cardH - 120f, 0.48f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, title, centerX, cardY + cardH - 42f, 0.64f * fontScaleFactor, accent)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE: ${engine.gauntletScore}", centerX, cardY + cardH - 92f, 0.68f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "COURSES CLEARED: ${engine.coursesClearedInRun}/6", centerX, cardY + cardH - 134f, 0.50f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
         val bestTag = if (engine.gauntletScore > 0 && engine.gauntletScore >= engine.records.bestGauntletScore) "NEW HIGH SCORE!" else "BEST: ${engine.records.bestGauntletScore}"
-        GameUiPrimitives.drawCenteredText(batch, font, layout, bestTag, centerX, cardY + cardH - 152f, 0.46f * fontScaleFactor, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY AGAIN", centerX, btnModalPrimary.y + 27f, 0.58f * fontScaleFactor, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX, btnModalSecondary.y + 24f, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, bestTag, centerX, cardY + cardH - 168f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY AGAIN", centerX, btnModalPrimary.y + 28f, 0.60f * fontScaleFactor, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX, btnModalSecondary.y + 25f, 0.50f * fontScaleFactor)
         batch.end()
     }
 
@@ -745,7 +744,7 @@ class PrismHudAndModals(
     ) {
         val s = engine.settings
         val centerX = leftX + worldW * 0.5f
-        val cardW = minOf(480f, worldW - 24f)
+        val cardW = minOf(504f, worldW - 20f)
         val topY = bottomY + worldH - safeTop - 16f
         val cardBottom = bottomY + safeBottom + 16f
         cardRect.set(centerX - cardW * 0.5f, cardBottom, cardW, topY - cardBottom)
@@ -753,19 +752,21 @@ class PrismHudAndModals(
         btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, 96f, 48f)
         val innerX = cardRect.x + 18f
         val innerW = cardW - 36f
-        val rowH = 48f
-        val gap = 8f
-        var y = btnBack.y - 24f - rowH
+        val rowH = 50f
+        val gap = 9f
+        var y = btnBack.y - 20f - rowH
 
         btnSetSound.set(innerX, y, innerW, rowH); y -= (rowH + gap)
         btnSetMusic.set(innerX, y, innerW, rowH); y -= (rowH + gap)
-        btnSetHaptics.set(innerX, y, innerW, rowH); y -= (rowH + 18f)
+        btnSetHaptics.set(innerX, y, innerW, rowH); y -= (rowH + 16f)
 
         btnSetCtrl.set(innerX, y, innerW, rowH); y -= (rowH + gap)
-        btnSetSensMinus.set(innerX + innerW - 160f, y, 52f, rowH)
+        btnSetSensMinus.set(innerX + innerW - 172f, y, 52f, rowH)
         btnSetSensPlus.set(innerX + innerW - 52f, y, 52f, rowH); y -= (rowH + gap)
         btnSetLeftHand.set(innerX, y, innerW, rowH); y -= (rowH + gap)
-        btnSetRecalibrate.set(innerX, y, innerW, rowH); y -= (rowH + 18f)
+        btnSetRecalibrate.set(innerX, y, innerW, rowH); y -= (44f + 12f)
+        val pulseTipY = y + 22f
+        y -= (rowH + 8f)
 
         btnSetReducedMotion.set(innerX, y, innerW, rowH); y -= (rowH + gap)
         btnSetHighContrast.set(innerX, y, innerW, rowH); y -= (rowH + 16f)
@@ -787,6 +788,7 @@ class PrismHudAndModals(
         for (rect in arrayOf(btnSetSound, btnSetMusic, btnSetHaptics, btnSetCtrl, btnSetLeftHand, btnSetRecalibrate, btnSetReducedMotion, btnSetHighContrast)) {
             GameUiPrimitives.drawButtonFilled(shapes, rect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
         }
+        GameUiPrimitives.drawRoundedRectFilled(shapes, innerX, pulseTipY - 18f, innerW, 36f, 10f, GameUiPalette.SURFACE_HUD)
         GameUiPrimitives.drawButtonFilled(shapes, btnSetSensMinus, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_PRIMARY, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, btnSetSensPlus, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_PRIMARY, 10f)
         if (confirmingReset) {
@@ -798,14 +800,14 @@ class PrismHudAndModals(
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", btnBack.x + btnBack.w * 0.5f, btnBack.y + 24f, 0.48f * fontScaleFactor)
-        GameUiPrimitives.drawLeftText(batch, font, layout, "SETTINGS", btnBack.x + btnBack.w + 16f, btnBack.y + 24f, 0.62f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", btnBack.x + btnBack.w * 0.5f, btnBack.y + 24f, 0.50f * fontScaleFactor)
+        GameUiPrimitives.drawLeftText(batch, font, layout, "SETTINGS", btnBack.x + btnBack.w + 16f, btnBack.y + 24f, 0.64f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
 
         fun drawToggleRow(r: HitRect, label: String, on: Boolean) {
-            GameUiPrimitives.drawLeftText(batch, font, layout, label, r.x + 14f, r.y + 24f, 0.46f * fontScaleFactor)
+            GameUiPrimitives.drawLeftText(batch, font, layout, label, r.x + 14f, r.y + r.h * 0.5f, 0.48f * fontScaleFactor)
             GameUiPrimitives.drawRightText(
                 batch, font, layout, if (on) "ON" else "OFF",
-                r.x + r.w - 14f, r.y + 24f, 0.46f * fontScaleFactor,
+                r.x + r.w - 14f, r.y + r.h * 0.5f, 0.48f * fontScaleFactor,
                 if (on) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
             )
         }
@@ -818,26 +820,27 @@ class PrismHudAndModals(
             ControlMode.VIRTUAL_STICK -> "VIRTUAL STICK"
             ControlMode.TILT -> "TILT SENSOR"
         }
-        GameUiPrimitives.drawLeftText(batch, font, layout, "STEERING MODE", btnSetCtrl.x + 14f, btnSetCtrl.y + 24f, 0.46f * fontScaleFactor)
-        GameUiPrimitives.drawRightText(batch, font, layout, ctrlLabel, btnSetCtrl.x + btnSetCtrl.w - 14f, btnSetCtrl.y + 24f, 0.46f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, font, layout, "STEERING MODE", btnSetCtrl.x + 14f, btnSetCtrl.y + btnSetCtrl.h * 0.5f, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawRightText(batch, font, layout, ctrlLabel, btnSetCtrl.x + btnSetCtrl.w - 14f, btnSetCtrl.y + btnSetCtrl.h * 0.5f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
 
-        val sensY = btnSetSensMinus.y + 24f
-        GameUiPrimitives.drawLeftText(batch, font, layout, "TRACKBALL SENS", innerX + 14f, sensY, 0.46f * fontScaleFactor)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "-", btnSetSensMinus.x + 26f, sensY, 0.60f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        val sensY = btnSetSensMinus.y + btnSetSensMinus.h * 0.5f
+        GameUiPrimitives.drawLeftText(batch, font, layout, "TRACKBALL SENS", innerX + 14f, sensY, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "-", btnSetSensMinus.x + 26f, sensY, 0.64f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
         val sensPct = (s.trackballSensitivity * 100f).roundToInt()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "${sensPct / 100}.${(sensPct % 100) / 10}x", btnSetSensMinus.x + 80f, sensY, 0.46f * fontScaleFactor)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "+", btnSetSensPlus.x + 26f, sensY, 0.60f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "${sensPct / 100}.${(sensPct % 100) / 10}x", btnSetSensMinus.x + 86f, sensY, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "+", btnSetSensPlus.x + 26f, sensY, 0.64f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
 
         drawToggleRow(btnSetLeftHand, "LEFT-HANDED HUD", s.leftHandedHud)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RECALIBRATE TILT BASELINE", btnSetRecalibrate.x + btnSetRecalibrate.w * 0.5f, btnSetRecalibrate.y + 24f, 0.45f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RECALIBRATE TILT BASELINE", btnSetRecalibrate.x + btnSetRecalibrate.w * 0.5f, btnSetRecalibrate.y + btnSetRecalibrate.h * 0.5f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PULSE: HOP (MOVING) / GRIP (SLOW)", innerX + innerW * 0.5f, pulseTipY, 0.42f * fontScaleFactor, GameUiPalette.ACCENT_WARN)
         drawToggleRow(btnSetReducedMotion, "REDUCED MOTION", s.reducedMotion)
         drawToggleRow(btnSetHighContrast, "HIGH-CONTRAST EDGES", s.highContrastEdges)
 
         if (confirmingReset) {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "CANCEL", btnSetResetCancel.x + btnSetResetCancel.w * 0.5f, btnSetResetCancel.y + 24f, 0.46f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "CONFIRM RESET", btnSetReset.x + btnSetReset.w * 0.5f, btnSetReset.y + 24f, 0.46f * fontScaleFactor, GameUiPalette.BG_CANVAS)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "CANCEL", btnSetResetCancel.x + btnSetResetCancel.w * 0.5f, btnSetResetCancel.y + btnSetResetCancel.h * 0.5f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "CONFIRM RESET", btnSetReset.x + btnSetReset.w * 0.5f, btnSetReset.y + btnSetReset.h * 0.5f, 0.48f * fontScaleFactor, GameUiPalette.BG_CANVAS)
         } else {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET ALL RECORDS", btnSetReset.x + btnSetReset.w * 0.5f, btnSetReset.y + 24f, 0.46f * fontScaleFactor, GameUiPalette.ACCENT_DANGER)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET ALL RECORDS", btnSetReset.x + btnSetReset.w * 0.5f, btnSetReset.y + btnSetReset.h * 0.5f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_DANGER)
         }
         batch.end()
     }
@@ -855,8 +858,8 @@ class PrismHudAndModals(
         safeBottom: Float,
     ) {
         val centerX = leftX + worldW * 0.5f
-        val cardW = minOf(440f, worldW - 32f)
-        val cardH = 540f
+        val cardW = minOf(464f, worldW - 28f)
+        val cardH = 590f
         val cardY = bottomY + maxOf(safeBottom + 24f, (worldH - cardH) * 0.5f)
         cardRect.set(centerX - cardW * 0.5f, cardY, cardW, cardH)
         btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, 96f, 48f)
@@ -872,22 +875,23 @@ class PrismHudAndModals(
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", btnBack.x + btnBack.w * 0.5f, btnBack.y + 24f, 0.48f * fontScaleFactor)
-        GameUiPrimitives.drawLeftText(batch, font, layout, "ABOUT", btnBack.x + btnBack.w + 16f, btnBack.y + 24f, 0.62f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", btnBack.x + btnBack.w * 0.5f, btnBack.y + 24f, 0.50f * fontScaleFactor)
+        GameUiPrimitives.drawLeftText(batch, font, layout, "ABOUT", btnBack.x + btnBack.w + 16f, btnBack.y + 24f, 0.64f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
 
         val logoW = 190f
         val logoH = logoW * (sprites.happyPuppyLogo.height.toFloat() / sprites.happyPuppyLogo.width.toFloat())
-        batch.draw(sprites.happyPuppyLogo, centerX - logoW * 0.5f, cardY + cardH - 84f - logoH, logoW, logoH)
+        batch.draw(sprites.happyPuppyLogo, centerX - logoW * 0.5f, cardY + cardH - 80f - logoH, logoW, logoH)
 
-        val textY = cardY + cardH - 108f - logoH
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRISM CASCADE", centerX, textY, 0.70f * fontScaleFactor)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "v${bridge.appVersionName} (${bridge.appVersionCode})", centerX, textY - 32f, 0.46f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-Bit Isometric Kinetic Arcade", centerX, textY - 62f, 0.44f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "Offline-first - No data collected", centerX, textY - 92f, 0.44f * fontScaleFactor, GameUiPalette.ACCENT_SUCCESS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MIT License - HappyPuppyApps", centerX, textY - 122f, 0.40f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
+        val textY = cardY + cardH - 104f - logoH
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRISM CASCADE", centerX, textY, 0.74f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "v${bridge.appVersionName} (${bridge.appVersionCode})", centerX, textY - 36f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-Bit Isometric Kinetic Arcade", centerX, textY - 68f, 0.46f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "Offline-first - No data collected", centerX, textY - 100f, 0.46f * fontScaleFactor, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "Pulse: Hop when rolling, Grip when slow", centerX, textY - 134f, 0.42f * fontScaleFactor, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MIT License - HappyPuppyApps", centerX, textY - 166f, 0.44f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", centerX, btnAboutPrivacy.y + 25f, 0.48f * fontScaleFactor)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, bridge.rateAppSubtitle.uppercase(), centerX, btnAboutRate.y + 25f, 0.42f * fontScaleFactor, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", centerX, btnAboutPrivacy.y + 25f, 0.50f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, bridge.rateAppSubtitle.uppercase(), centerX, btnAboutRate.y + 25f, 0.44f * fontScaleFactor, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 

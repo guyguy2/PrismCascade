@@ -156,7 +156,7 @@ class PrismEngine(
 
     fun triggerPulse(): Boolean {
         if (phase != GamePhase.PLAYING) return false
-        return SpherePhysics.triggerPulse(sphere, settings.selectedSphere.profile(), frameEvents)
+        return SpherePhysics.requestPulse(sphere, settings.selectedSphere.profile(), frameEvents)
     }
 
     fun loadCourse(index: Int, carryTimeBank: Boolean) {

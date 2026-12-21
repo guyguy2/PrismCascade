@@ -81,13 +81,13 @@ class PrismCascadeGdxGame(
                 setUseIntegerPositions(false)
                 setFixedWidthGlyphs("0123456789")
             }
-            fontScaleFactor = 0.56f
+            fontScaleFactor = 1.0f
         } else {
             font = BitmapFont().apply {
                 region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
                 setFixedWidthGlyphs("0123456789")
             }
-            fontScaleFactor = 1f
+            fontScaleFactor = 1.0f
         }
 
         store = storeFactory()
@@ -126,7 +126,15 @@ class PrismCascadeGdxGame(
                         wx = touchWorld.x,
                         wy = touchWorld.y,
                         controlMode = engine.settings.controlMode,
-                        onPulsePressed = { engine.triggerPulse() },
+                        onPulsePressed = {
+                            val fired = engine.triggerPulse()
+                            val buffered = !fired && engine.sphere.pulseBufferTimer > 0f
+                            inputController.notifyPulseResult(
+                                fired = fired,
+                                buffered = buffered,
+                                blockedByCooldown = !fired && engine.sphere.pulseCooldownTimer > 0.15f,
+                            )
+                        },
                         onRecalibratePressed = {
                             audio.playUiTap()
                             inputController.recalibrateTilt()
@@ -169,7 +177,13 @@ class PrismCascadeGdxGame(
                     }
                     Input.Keys.SPACE -> {
                         if (engine.phase == GamePhase.PLAYING) {
-                            engine.triggerPulse()
+                            val fired = engine.triggerPulse()
+                            val buffered = !fired && engine.sphere.pulseBufferTimer > 0f
+                            inputController.notifyPulseResult(
+                                fired = fired,
+                                buffered = buffered,
+                                blockedByCooldown = !fired && engine.sphere.pulseCooldownTimer > 0.15f,
+                            )
                         }
                         return true
                     }
@@ -324,7 +338,7 @@ class PrismCascadeGdxGame(
         val (safeTop, safeBottom) = computeSafeWorldInsets(worldH)
 
         if (!startupSplash.isActive && engine.phase == GamePhase.PLAYING) {
-            val steer = inputController.sampleSteeringVector(rawDt, engine.settings.controlMode)
+            val steer = inputController.sampleSteeringVector(rawDt, engine.settings.controlMode, engine.settings.trackballSensitivity)
             engine.setScreenSteering(steer.x, steer.y)
         } else {
             engine.setScreenSteering(0f, 0f)
@@ -370,7 +384,20 @@ class PrismCascadeGdxGame(
                 inputController.layoutControls(leftX, bottomY, worldW, hudBottomY, safeBottom, engine.settings.leftHandedHud, engine.settings.controlMode)
                 val cdMax = engine.settings.selectedSphere.profile().pulseCooldown
                 val cdRatio = (engine.sphere.pulseCooldownTimer / cdMax).coerceIn(0f, 1f)
-                inputController.renderControls(shapes, batch, font, layout, fontScaleFactor, engine.settings.controlMode, cdRatio, reducedMotion)
+                val pulseAction = com.happypuppy.prismcascade.sim.SpherePhysics.predictPulseAction(engine.sphere)
+                inputController.renderControls(
+                    shapes = shapes,
+                    batch = batch,
+                    font = font,
+                    layout = layout,
+                    fontScaleFactor = fontScaleFactor,
+                    controlMode = engine.settings.controlMode,
+                    pulseCooldownRatio = cdRatio,
+                    pulseCooldownSec = engine.sphere.pulseCooldownTimer,
+                    pulseAction = pulseAction,
+                    pulseBuffered = engine.sphere.pulseBufferTimer > 0f,
+                    reducedMotion = reducedMotion,
+                )
             }
         }
 
@@ -422,22 +449,22 @@ class PrismCascadeGdxGame(
             GameUiPrimitives.drawCenteredText(
                 batch, font, layout,
                 "HAPPY PUPPY APPS PRESENTS",
-                cx, cy + 38f,
-                scale = 0.42f * fontScaleFactor,
+                cx, cy + 34f,
+                scale = 0.46f * fontScaleFactor,
                 color = scratchColor.set(GameUiPalette.TEXT_SECONDARY.r, GameUiPalette.TEXT_SECONDARY.g, GameUiPalette.TEXT_SECONDARY.b, fgAlpha),
             )
             GameUiPrimitives.drawCenteredText(
                 batch, font, layout,
                 "PRISM CASCADE",
-                cx, cy - 86f,
-                scale = 0.78f * fontScaleFactor,
+                cx, cy - 88f,
+                scale = 0.88f * fontScaleFactor,
                 color = scratchColor.set(GameUiPalette.TEXT_PRIMARY.r, GameUiPalette.TEXT_PRIMARY.g, GameUiPalette.TEXT_PRIMARY.b, fgAlpha),
             )
             GameUiPrimitives.drawCenteredText(
                 batch, font, layout,
                 "TAP TO SKIP",
-                cx, cy - 178f,
-                scale = 0.38f * fontScaleFactor,
+                cx, cy - 184f,
+                scale = 0.46f * fontScaleFactor,
                 color = scratchColor.set(GameUiPalette.TEXT_SECONDARY.r, GameUiPalette.TEXT_SECONDARY.g, GameUiPalette.TEXT_SECONDARY.b, fgAlpha * 0.85f),
             )
             batch.end()

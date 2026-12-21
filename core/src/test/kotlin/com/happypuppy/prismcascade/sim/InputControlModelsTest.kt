@@ -9,17 +9,49 @@ class InputControlModelsTest {
 
     @Test
     fun trackballIgnoresJitterBelowDeadzoneAndScalesWithSensitivity() {
-        val jitter = TrackballModel.computeSteering(1.2f, 1.5f, 1f / 60f, 1.0f)
+        val jitter = TrackballModel.computeSteering(0.4f, 0.3f, 1f / 60f, 1.0f)
         assertEquals(0f, jitter.x, 0.0001f)
         assertEquals(0f, jitter.y, 0.0001f)
 
-        val lowSens = TrackballModel.computeSteering(5f, 0f, 1f / 60f, 0.6f)
-        val highSens = TrackballModel.computeSteering(5f, 0f, 1f / 60f, 1.8f)
+        // Medium drag at 120Hz (220 u/s -> ~1.83u per frame) must still steer smoothly
+        val medium120Hz = TrackballModel.computeSteering(1.83f, 0f, 1f / 120f, 1.0f)
+        assertTrue("Expected noticeable steering at 120Hz, got ${medium120Hz.x}", medium120Hz.x > 0.4f)
+
+        val lowSens = TrackballModel.computeSteering(2.5f, 0f, 1f / 60f, 0.6f)
+        val highSens = TrackballModel.computeSteering(2.5f, 0f, 1f / 60f, 1.8f)
         assertTrue(highSens.x > lowSens.x)
         assertEquals(0f, highSens.y, 0.0001f)
 
         val saturated = TrackballModel.computeSteering(200f, 200f, 1f / 60f, 1.8f)
         assertTrue(hypot(saturated.x, saturated.y) <= 1.001f)
+    }
+
+    @Test
+    fun trackballBlendClampsToUnitCircleAndReversesSnappily() {
+        val firstFlick = TrackballModel.blendImpulse(Vec2(0f, 0f), Vec2(1f, 0f))
+        assertTrue("First flick should jump to >= 0.80, got ${firstFlick.x}", firstFlick.x >= 0.80f)
+
+        val diagonal = TrackballModel.blendImpulse(Vec2(0.8f, 0.8f), Vec2(1f, 1f))
+        assertTrue("Diagonal blend must stay within unit circle, got ${hypot(diagonal.x, diagonal.y)}", hypot(diagonal.x, diagonal.y) <= 1.001f)
+
+        val reversed = TrackballModel.blendImpulse(Vec2(1f, 0f), Vec2(-1f, 0f))
+        assertTrue("Opposite flick must immediately reverse direction, got ${reversed.x}", reversed.x < -0.4f)
+    }
+
+    @Test
+    fun trackballDecayRetainsMoreImpulseWhilePointerActiveAndSettlesToZero() {
+        val start = Vec2(1f, 0f)
+        val activeAfter100ms = TrackballModel.decayImpulse(start, 0.10f, pointerActive = true)
+        val releasedAfter100ms = TrackballModel.decayImpulse(start, 0.10f, pointerActive = false)
+        assertTrue(
+            "Active hold (${activeAfter100ms.x}) should retain more impulse than release (${releasedAfter100ms.x})",
+            activeAfter100ms.x > releasedAfter100ms.x,
+        )
+        assertTrue("Released flick should still carry > 0.50 at 100ms", releasedAfter100ms.x > 0.50f)
+
+        val settled = TrackballModel.decayImpulse(Vec2(0.004f, 0f), 0.016f, pointerActive = false)
+        assertEquals(0f, settled.x, 0.0001f)
+        assertEquals(0f, settled.y, 0.0001f)
     }
 
     @Test

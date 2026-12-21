@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.happypuppy.prismcascade.PlatformBridge
 import com.happypuppy.prismcascade.sim.ControlMode
+import com.happypuppy.prismcascade.sim.PulseAction
 import com.happypuppy.prismcascade.sim.TiltCalibrationModel
 import com.happypuppy.prismcascade.sim.TrackballModel
 import com.happypuppy.prismcascade.sim.Vec2
@@ -16,9 +17,8 @@ import com.happypuppy.prismcascade.sim.VirtualStickModel
 import com.happypuppy.prismcascade.ui.GameUiPalette
 import com.happypuppy.prismcascade.ui.GameUiPrimitives
 import com.happypuppy.prismcascade.ui.HitRect
-import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.sin
+import kotlin.math.roundToInt
 
 class PrismInputController(
     private val bridge: PlatformBridge,
@@ -37,17 +37,26 @@ class PrismInputController(
 
     private var prevTrackX: Float = 0f
     private var prevTrackY: Float = 0f
+    private var pendingTrackDx: Float = 0f
+    private var pendingTrackDy: Float = 0f
     private var trackballActiveX: Float = 0f
     private var trackballActiveY: Float = 0f
     private var trackballImpulse = Vec2(0f, 0f)
 
     private var recalibrateToastTimer: Float = 0f
+    private var pulseTriggerFlashTimer: Float = 0f
+    private var pulseRejectedFlashTimer: Float = 0f
+    private var controlHintTimer: Float = 6.5f
+    private var controlHintDismissed: Boolean = false
+
     private var viewLeftX: Float = 0f
     private var viewBottomY: Float = 0f
     private var viewWorldW: Float = 540f
     private var viewTopHudBottomY: Float = 424f
     private var viewSafeBottom: Float = 0f
+    private var leftHandedLayout: Boolean = false
     private val scratchColor = Color()
+    private val hintRect = HitRect()
 
     fun layoutControls(
         leftX: Float,
@@ -63,15 +72,16 @@ class PrismInputController(
         viewWorldW = worldW
         viewTopHudBottomY = topHudBottomY
         viewSafeBottom = safeBottom
+        leftHandedLayout = leftHandedHud
 
-        val margin = 24f
-        val pulseSize = 72f
-        val pulseY = bottomY + maxOf(safeBottom + 16f, 36f)
+        val margin = 22f
+        val pulseSize = 86f
+        val pulseY = bottomY + maxOf(safeBottom + 16f, 34f)
         val pulseX = if (leftHandedHud) leftX + margin else leftX + worldW - margin - pulseSize
         pulseButtonRect.set(pulseX, pulseY, pulseSize, pulseSize)
 
         if (controlMode == ControlMode.TILT) {
-            val recW = 148f
+            val recW = 172f
             val recH = 48f
             val recX = if (leftHandedHud) leftX + 16f else leftX + worldW - 16f - recW
             val recY = topHudBottomY - recH - 10f
@@ -84,7 +94,19 @@ class PrismInputController(
     fun resetTouchState() {
         steerPointerId = -1
         pulsePointerId = -1
+        pendingTrackDx = 0f
+        pendingTrackDy = 0f
         trackballImpulse = Vec2(0f, 0f)
+    }
+
+    fun notifyPulseResult(fired: Boolean, buffered: Boolean, blockedByCooldown: Boolean) {
+        if (fired || buffered) {
+            pulseTriggerFlashTimer = 0.22f
+            controlHintDismissed = true
+            controlHintTimer = 0f
+        } else if (blockedByCooldown) {
+            pulseRejectedFlashTimer = 0.18f
+        }
     }
 
     fun recalibrateTilt(): Boolean {
@@ -118,6 +140,8 @@ class PrismInputController(
             if (controlMode == ControlMode.TRACKBALL) {
                 prevTrackX = wx
                 prevTrackY = wy
+                pendingTrackDx = 0f
+                pendingTrackDy = 0f
                 trackballActiveX = wx
                 trackballActiveY = wy
             } else {
@@ -151,17 +175,12 @@ class PrismInputController(
         if (pointer != steerPointerId) return false
         when (controlMode) {
             ControlMode.TRACKBALL -> {
-                val dx = wx - prevTrackX
-                val dy = wy - prevTrackY
+                pendingTrackDx += (wx - prevTrackX)
+                pendingTrackDy += (wy - prevTrackY)
                 prevTrackX = wx
                 prevTrackY = wy
                 trackballActiveX = wx
                 trackballActiveY = wy
-                val v = TrackballModel.computeSteering(dx, dy, maxOf(dt, 1f / 120f), sensitivity)
-                trackballImpulse = Vec2(
-                    (trackballImpulse.x * 0.45f + v.x * 0.85f).coerceIn(-1f, 1f),
-                    (trackballImpulse.y * 0.45f + v.y * 0.85f).coerceIn(-1f, 1f),
-                )
             }
             ControlMode.VIRTUAL_STICK -> {
                 stickKnobX = wx
@@ -179,14 +198,30 @@ class PrismInputController(
         }
         if (pointer == steerPointerId) {
             steerPointerId = -1
+            pendingTrackDx = 0f
+            pendingTrackDy = 0f
             return true
         }
         return false
     }
 
-    fun sampleSteeringVector(dt: Float, controlMode: ControlMode): Vec2 {
+    fun sampleSteeringVector(
+        dt: Float,
+        controlMode: ControlMode,
+        sensitivity: Float = 1.0f,
+    ): Vec2 {
+        val safeDt = dt.coerceIn(1f / 240f, 0.05f)
         if (recalibrateToastTimer > 0f) {
-            recalibrateToastTimer = maxOf(0f, recalibrateToastTimer - dt)
+            recalibrateToastTimer = maxOf(0f, recalibrateToastTimer - safeDt)
+        }
+        if (pulseTriggerFlashTimer > 0f) {
+            pulseTriggerFlashTimer = maxOf(0f, pulseTriggerFlashTimer - safeDt)
+        }
+        if (pulseRejectedFlashTimer > 0f) {
+            pulseRejectedFlashTimer = maxOf(0f, pulseRejectedFlashTimer - safeDt)
+        }
+        if (!controlHintDismissed && controlHintTimer > 0f) {
+            controlHintTimer = maxOf(0f, controlHintTimer - safeDt)
         }
 
         // Keyboard / D-pad override parity
@@ -203,10 +238,16 @@ class PrismInputController(
 
         return when (controlMode) {
             ControlMode.TRACKBALL -> {
+                if (pendingTrackDx != 0f || pendingTrackDy != 0f) {
+                    val v = TrackballModel.computeSteering(pendingTrackDx, pendingTrackDy, safeDt, sensitivity)
+                    if (v.x != 0f || v.y != 0f) {
+                        trackballImpulse = TrackballModel.blendImpulse(trackballImpulse, v)
+                        pendingTrackDx = 0f
+                        pendingTrackDy = 0f
+                    }
+                }
                 val out = trackballImpulse
-                // Natural trackball finger-lift decay
-                val decay = kotlin.math.exp(-9.5f * dt)
-                trackballImpulse = Vec2(trackballImpulse.x * decay, trackballImpulse.y * decay)
+                trackballImpulse = TrackballModel.decayImpulse(trackballImpulse, safeDt, steerPointerId != -1)
                 out
             }
             ControlMode.VIRTUAL_STICK -> {
@@ -227,23 +268,82 @@ class PrismInputController(
         fontScaleFactor: Float,
         controlMode: ControlMode,
         pulseCooldownRatio: Float,
+        pulseCooldownSec: Float,
+        pulseAction: PulseAction,
+        pulseBuffered: Boolean,
         reducedMotion: Boolean,
     ) {
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        // PULSE action button
+        // PULSE action button with dynamic HOP vs GRIP icon & state feedback
         val cx = pulseButtonRect.x + pulseButtonRect.w * 0.5f
         val cy = pulseButtonRect.y + pulseButtonRect.h * 0.5f
         val ready = pulseCooldownRatio <= 0.001f
-        shapes.color = if (ready) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.BORDER_SUBTLE
-        shapes.circle(cx, cy, pulseButtonRect.w * 0.5f, 28)
+        val baseRadius = pulseButtonRect.w * 0.5f
+        val bounce = if (!reducedMotion && pulseTriggerFlashTimer > 0f) (pulseTriggerFlashTimer / 0.22f) * 4f else 0f
+        val radius = baseRadius + bounce
+        val modeAccent = if (pulseAction == PulseAction.HOP) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.ACCENT_WARN
+
+        val borderCol = when {
+            pulseRejectedFlashTimer > 0f -> GameUiPalette.ACCENT_DANGER
+            ready -> modeAccent
+            pulseBuffered -> scratchColor.set(modeAccent.r, modeAccent.g, modeAccent.b, 0.85f)
+            else -> GameUiPalette.BORDER_SUBTLE
+        }
+        val contentCol = when {
+            pulseRejectedFlashTimer > 0f -> GameUiPalette.ACCENT_DANGER
+            ready -> modeAccent
+            else -> GameUiPalette.TEXT_SECONDARY
+        }
+
+        if (!reducedMotion && pulseTriggerFlashTimer > 0f) {
+            val haloAlpha = (pulseTriggerFlashTimer / 0.22f) * 0.35f
+            shapes.color = scratchColor.set(modeAccent.r, modeAccent.g, modeAccent.b, haloAlpha)
+            shapes.circle(cx, cy, radius + 9f, 32)
+        }
+        shapes.color = borderCol
+        shapes.circle(cx, cy, radius, 32)
         shapes.color = GameUiPalette.SURFACE_HUD
-        shapes.circle(cx, cy, pulseButtonRect.w * 0.5f - 3.5f, 28)
+        shapes.circle(cx, cy, radius - 4f, 32)
         if (!ready) {
             val fillAngle = (1f - pulseCooldownRatio.coerceIn(0f, 1f)) * 360f
-            shapes.color = scratchColor.set(0.13f, 0.83f, 0.93f, 0.35f)
-            shapes.arc(cx, cy, pulseButtonRect.w * 0.5f - 6f, 90f, fillAngle, 24)
+            shapes.color = scratchColor.set(modeAccent.r, modeAccent.g, modeAccent.b, 0.30f)
+            shapes.arc(cx, cy, radius - 6.5f, 90f, fillAngle, 28)
+        }
+
+        // Dynamic mode icon inside the top half of the Pulse button
+        val iconY = cy + 12f
+        shapes.color = contentCol
+        if (pulseAction == PulseAction.HOP) {
+            // Upward chevron (Hop)
+            shapes.rectLine(cx - 11f, iconY - 4f, cx, iconY + 7f, 3.6f)
+            shapes.rectLine(cx, iconY + 7f, cx + 11f, iconY - 4f, 3.6f)
+            shapes.rectLine(cx - 8f, iconY - 10f, cx, iconY - 2f, 2.6f)
+            shapes.rectLine(cx, iconY - 2f, cx + 8f, iconY - 10f, 2.6f)
+        } else {
+            // Downward clamp / brake bars (Grip)
+            shapes.rectLine(cx - 10f, iconY + 7f, cx, iconY - 3f, 3.4f)
+            shapes.rectLine(cx, iconY - 3f, cx + 10f, iconY + 7f, 3.4f)
+            shapes.rect(cx - 12f, iconY - 9f, 24f, 4f)
+        }
+
+        // Brief bottom control hint pill (fades out after first Pulse or 6.5s)
+        val hintAlpha = if (!controlHintDismissed && controlHintTimer > 0f) {
+            (controlHintTimer / 1.5f).coerceIn(0f, 1f)
+        } else 0f
+        if (hintAlpha > 0.02f) {
+            val pillW = minOf(336f, viewWorldW - pulseButtonRect.w - 56f)
+            val pillH = 38f
+            val pillX = if (leftHandedLayout) {
+                pulseButtonRect.x + pulseButtonRect.w + 14f
+            } else {
+                viewLeftX + 18f
+            }
+            val pillY = pulseButtonRect.y + (pulseButtonRect.h - pillH) * 0.5f
+            hintRect.set(pillX, pillY, pillW, pillH)
+            shapes.color = scratchColor.set(GameUiPalette.SURFACE_HUD.r, GameUiPalette.SURFACE_HUD.g, GameUiPalette.SURFACE_HUD.b, 0.88f * hintAlpha)
+            GameUiPrimitives.drawRoundedRectFilled(shapes, hintRect.x, hintRect.y, hintRect.w, hintRect.h, 19f, shapes.color)
         }
 
         // RECALIBRATE pill when Tilt active
@@ -287,16 +387,39 @@ class PrismInputController(
         shapes.end()
 
         batch.begin()
+        val pulseLabel = if (ready || pulseCooldownSec <= 0.05f) {
+            if (pulseAction == PulseAction.HOP) "HOP" else "GRIP"
+        } else {
+            val tenths = (pulseCooldownSec * 10f).roundToInt()
+            "${tenths / 10}.${tenths % 10}s"
+        }
         GameUiPrimitives.drawCenteredText(
             batch,
             font,
             layout,
-            "PULSE",
+            pulseLabel,
             cx,
-            cy,
-            scale = 0.56f * fontScaleFactor,
-            color = if (ready) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
+            cy - 15f,
+            scale = (if (pulseAction == PulseAction.HOP) 0.46f else 0.44f) * fontScaleFactor,
+            color = contentCol,
         )
+        if (hintAlpha > 0.02f) {
+            val hintText = when (controlMode) {
+                ControlMode.TRACKBALL -> "SWIPE: ROLL | HOP/GRIP"
+                ControlMode.VIRTUAL_STICK -> "DRAG: ROLL | HOP/GRIP"
+                ControlMode.TILT -> "TILT: ROLL | HOP/GRIP"
+            }
+            GameUiPrimitives.drawCenteredText(
+                batch,
+                font,
+                layout,
+                hintText,
+                hintRect.x + hintRect.w * 0.5f,
+                hintRect.y + hintRect.h * 0.5f,
+                scale = 0.40f * fontScaleFactor,
+                color = scratchColor.set(GameUiPalette.TEXT_PRIMARY.r, GameUiPalette.TEXT_PRIMARY.g, GameUiPalette.TEXT_PRIMARY.b, hintAlpha),
+            )
+        }
         if (controlMode == ControlMode.TILT && recalibrateButtonRect.w > 0f) {
             val recLabel = if (recalibrateToastTimer > 0f) "ZEROED!" else "RECALIBRATE"
             GameUiPrimitives.drawCenteredText(
@@ -306,7 +429,7 @@ class PrismInputController(
                 recLabel,
                 recalibrateButtonRect.x + recalibrateButtonRect.w * 0.5f,
                 recalibrateButtonRect.y + recalibrateButtonRect.h * 0.5f,
-                scale = 0.48f * fontScaleFactor,
+                scale = 0.46f * fontScaleFactor,
                 color = if (recalibrateToastTimer > 0f) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_PRIMARY,
             )
         }

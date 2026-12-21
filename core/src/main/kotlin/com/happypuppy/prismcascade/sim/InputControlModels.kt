@@ -1,6 +1,6 @@
 package com.happypuppy.prismcascade.sim
 
-import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.hypot
 
 /**
@@ -8,8 +8,12 @@ import kotlin.math.hypot
  * Shared by PrismInputController (libGDX) and InputControlModelsTest (JVM).
  */
 object TrackballModel {
-    const val DEADZONE_U = 2.5f
-    const val FULL_SPEED_U_PER_SEC = 520f
+    const val DEADZONE_U = 0.8f
+    const val FULL_SPEED_U_PER_SEC = 260f
+    const val BLEND_PREV = 0.35f
+    const val BLEND_NEW = 0.85f
+    const val ACTIVE_DECAY_RATE = 4.0f
+    const val RELEASE_DECAY_RATE = 5.5f
 
     fun computeSteering(dx: Float, dy: Float, dt: Float, sensitivity: Float): Vec2 {
         val dist = hypot(dx, dy)
@@ -19,6 +23,22 @@ object TrackballModel {
         val speed = (effectiveDist / dt) * sens
         val mag = (speed / FULL_SPEED_U_PER_SEC).coerceIn(0f, 1f)
         return Vec2((dx / dist) * mag, (dy / dist) * mag)
+    }
+
+    fun blendImpulse(prev: Vec2, target: Vec2): Vec2 {
+        val bx = prev.x * BLEND_PREV + target.x * BLEND_NEW
+        val by = prev.y * BLEND_PREV + target.y * BLEND_NEW
+        val mag = hypot(bx, by)
+        return if (mag > 1f) Vec2(bx / mag, by / mag) else Vec2(bx, by)
+    }
+
+    fun decayImpulse(impulse: Vec2, dt: Float, pointerActive: Boolean): Vec2 {
+        val safeDt = maxOf(0f, dt)
+        val rate = if (pointerActive) ACTIVE_DECAY_RATE else RELEASE_DECAY_RATE
+        val decay = exp(-rate * safeDt)
+        val nx = impulse.x * decay
+        val ny = impulse.y * decay
+        return if (hypot(nx, ny) < 0.005f) Vec2(0f, 0f) else Vec2(nx, ny)
     }
 }
 
