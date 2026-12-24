@@ -866,10 +866,17 @@ class PrismHudAndModals(
         btnAboutPrivacy.set(cardRect.x + 24f, cardY + 96f, cardW - 48f, 50f)
         btnAboutRate.set(cardRect.x + 24f, cardY + 32f, cardW - 48f, 50f)
 
+        val logoW = 190f
+        val logoH = logoW * (sprites.happyPuppyLogo.height.toFloat() / sprites.happyPuppyLogo.width.toFloat())
+        val textY = cardY + cardH - 104f - logoH
+        val trustPillW = cardW - 56f
+        val trustPillH = 30f
+
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btnBack, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, centerX - trustPillW * 0.5f, textY - 100f - trustPillH * 0.5f, trustPillW, trustPillH, 15f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, btnAboutPrivacy, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, btnAboutRate, GameUiPalette.ACCENT_PRIMARY, null, 12f)
         shapes.end()
@@ -878,17 +885,20 @@ class PrismHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", btnBack.x + btnBack.w * 0.5f, btnBack.y + 24f, 0.50f * fontScaleFactor)
         GameUiPrimitives.drawLeftText(batch, font, layout, "ABOUT", btnBack.x + btnBack.w + 16f, btnBack.y + 24f, 0.64f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
 
-        val logoW = 190f
-        val logoH = logoW * (sprites.happyPuppyLogo.height.toFloat() / sprites.happyPuppyLogo.width.toFloat())
         batch.draw(sprites.happyPuppyLogo, centerX - logoW * 0.5f, cardY + cardH - 80f - logoH, logoW, logoH)
 
-        val textY = cardY + cardH - 104f - logoH
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PRISM CASCADE", centerX, textY, 0.74f * fontScaleFactor)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "v${bridge.appVersionName} (${bridge.appVersionCode})", centerX, textY - 36f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "16-Bit Isometric Kinetic Arcade", centerX, textY - 68f, 0.46f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "Offline-first - No data collected", centerX, textY - 100f, 0.46f * fontScaleFactor, GameUiPalette.ACCENT_SUCCESS)
+        val trustText = "Offline - Ad-free - No data collected"
+        val baseTrustScale = 0.43f * fontScaleFactor
+        val trustMaxW = trustPillW - 24f
+        font.data.setScale(baseTrustScale)
+        layout.setText(font, trustText)
+        val trustScale = if (layout.width > trustMaxW && layout.width > 0f) baseTrustScale * (trustMaxW / layout.width) else baseTrustScale
+        GameUiPrimitives.drawCenteredText(batch, font, layout, trustText, centerX, textY - 100f, trustScale, GameUiPalette.ACCENT_SUCCESS)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "Pulse: Hop when rolling, Grip when slow", centerX, textY - 134f, 0.42f * fontScaleFactor, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MIT License - HappyPuppyApps", centerX, textY - 166f, 0.44f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MIT License - Happy Puppy Apps", centerX, textY - 166f, 0.44f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", centerX, btnAboutPrivacy.y + 25f, 0.50f * fontScaleFactor)
         GameUiPrimitives.drawCenteredText(batch, font, layout, bridge.rateAppSubtitle.uppercase(), centerX, btnAboutRate.y + 25f, 0.44f * fontScaleFactor, GameUiPalette.BG_CANVAS)
