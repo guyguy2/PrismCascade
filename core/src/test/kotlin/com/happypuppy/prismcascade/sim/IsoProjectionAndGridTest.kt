@@ -126,6 +126,23 @@ class IsoProjectionAndGridTest {
     }
 
     @Test
+    fun courseSixHigherStaticBridgeIsNotOverriddenByLowerMovingShuttle() {
+        val c6 = CourseCatalog.get(5)
+        // Moving shuttle: originTy = 46.5, ampY = 2.0, periodSec = 3.6 -> at t = 2.7s, sin = -1, minY = 44.5
+        val tMinY = 3.6f * 0.75f
+        val bridgeSample = c6.grid.sampleSurface(10.0f, 45.2f, tMinY)
+        assertTrue("Bridge sample must be solid", bridgeSample.solid)
+        assertEquals("F5: Higher static bridge (z=11.0) must win over lower shuttle (z=10.4)", 11.0f, bridgeSample.z, 0.01f)
+        assertEquals("F5: Static bridge must report platformId = -1", -1, bridgeSample.platformId)
+
+        // Just past the bridge (y = 46.5 is VOID statically), the shuttle must carry the sphere
+        val shuttleSample = c6.grid.sampleSurface(10.0f, 46.5f, tMinY)
+        assertTrue("Shuttle sample over void must be solid", shuttleSample.solid)
+        assertEquals(10.4f, shuttleSample.z, 0.01f)
+        assertEquals(0, shuttleSample.platformId)
+    }
+
+    @Test
     fun screenInputUpAndLeftMapToOppositeDiagonalWorldAxes() {
         val up = IsoProjection.screenInputToWorldForce(0f, 1f)
         val left = IsoProjection.screenInputToWorldForce(-1f, 0f)

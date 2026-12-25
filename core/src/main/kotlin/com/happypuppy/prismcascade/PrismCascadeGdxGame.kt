@@ -103,6 +103,7 @@ class PrismCascadeGdxGame(
         }
         inputController = PrismInputController(bridge)
         hudAndModals = PrismHudAndModals(sprites, bridge, fontScaleFactor)
+        courseRenderer.ensureBaked(engine.currentCourse, engine.settings.highContrastEdges)
 
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
@@ -213,7 +214,7 @@ class PrismCascadeGdxGame(
             GamePhase.PAUSED -> engine.resumeGame()
             GamePhase.SETTINGS -> {
                 hudAndModals.confirmingReset = false
-                if (hudAndModals.settingsReturnToPause) engine.setPhase(GamePhase.PAUSED)
+                if (hudAndModals.settingsReturnToPause) engine.returnToPauseFromSettings()
                 else engine.setPhase(GamePhase.READY)
             }
             GamePhase.COURSE_SELECT, GamePhase.SPHERE_HANGAR, GamePhase.ABOUT -> {
@@ -246,7 +247,7 @@ class PrismCascadeGdxGame(
                 val bundle = engine.updateSettings { it.copy(selectedSphere = action.sphere) }
                 PrismSaveCodec.save(store, bundle)
             }
-            UiAction.OpenSettings -> engine.setPhase(GamePhase.SETTINGS)
+            UiAction.OpenSettings -> engine.openSettings(fromPause = hudAndModals.settingsReturnToPause)
             UiAction.OpenAbout -> engine.setPhase(GamePhase.ABOUT)
             UiAction.BackToTitle -> {
                 audio.stopLoops()
@@ -259,6 +260,7 @@ class PrismCascadeGdxGame(
                 audio.stopLoops()
                 inputController.resetTouchState()
             }
+            UiAction.ReturnToPause -> engine.returnToPauseFromSettings()
             UiAction.ResumeGame -> engine.resumeGame()
             UiAction.RestartCourse -> {
                 particles.clear()

@@ -117,6 +117,54 @@ class CourseValidationTest {
         assertTrue(CourseCatalog.get(3).grid.movingPlatforms.isNotEmpty())
     }
 
+    @Test
+    fun courseRenderPlanPlacesCrumbleAndEmbeddedStaticTilesInPainterOrder() {
+        for (course in CourseCatalog.courses) {
+            val grid = course.grid
+            val bands = CourseRenderPlan.buildBands(grid)
+            assertTrue("${course.title} must produce >= 1 render band", bands.isNotEmpty())
+            assertEquals("${course.title} bands must start at row 0", 0, bands.first().yStart)
+            assertEquals("${course.title} bands must end at last row", grid.length - 1, bands.last().yEnd)
+            for (i in 1 until bands.size) {
+                assertEquals("${course.title} bands must be contiguous", bands[i - 1].yEnd + 1, bands[i].yStart)
+            }
+            for (band in bands) {
+                for (ty in band.yStart..band.yEnd) {
+                    for (tx in 0 until grid.width) {
+                        if (grid.getTile(tx, ty).surface == SurfaceType.CRUMBLE) {
+                            assertTrue(
+                                "F9: CRUMBLE tile ($tx,$ty) in ${course.title} must reside in a dynamic band",
+                                band.isDynamic,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Verify Course 6 embedded STONE tiles (9,30) and (10,32) draw strictly after rear CRUMBLE tiles
+        val c6Grid = CourseCatalog.get(5).grid
+        val c6Bands = CourseRenderPlan.buildBands(c6Grid)
+        val crumbleBand = c6Bands.first { it.isDynamic && 30 in it.yStart..it.yEnd }
+        val order = mutableListOf<Pair<Int, Int>>()
+        CourseRenderPlan.forEachTileInPainterOrder(c6Grid, crumbleBand.yStart, crumbleBand.yEnd) { tx, ty, _ ->
+            order.add(tx to ty)
+        }
+        val idxStone930 = order.indexOf(9 to 30)
+        val idxStone1032 = order.indexOf(10 to 32)
+        assertTrue("F9: Course 6 embedded STONE (9,30) must be emitted in dynamic band", idxStone930 >= 0)
+        assertTrue("F9: Course 6 embedded STONE (10,32) must be emitted in dynamic band", idxStone1032 >= 0)
+        assertTrue("F9: Rear crumble (9,29) must draw before embedded STONE (9,30)", order.indexOf(9 to 29) < idxStone930)
+        assertTrue("F9: Rear crumble (8,30) must draw before embedded STONE (9,30)", order.indexOf(8 to 30) < idxStone930)
+        assertTrue("F9: Rear crumble (10,29) must draw before embedded STONE (9,30)", order.indexOf(10 to 29) < idxStone930)
+        assertTrue("F9: Rear crumble (10,31) must draw before embedded STONE (10,32)", order.indexOf(10 to 31) < idxStone1032)
+
+        // Downstream static ramp row y=35 must be in a later band than the dynamic crumble span
+        val bandIndexCrumble = c6Bands.indexOf(crumbleBand)
+        val bandIndexRamp35 = c6Bands.indexOfFirst { 35 in it.yStart..it.yEnd }
+        assertTrue("F9: Downstream static row y=35 must draw after dynamic crumble band", bandIndexRamp35 > bandIndexCrumble)
+    }
+
     private fun countSurface(grid: CourseGrid, target: SurfaceType): Int {
         var c = 0
         for (y in 0 until grid.length) {

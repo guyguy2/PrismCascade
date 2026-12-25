@@ -3,12 +3,14 @@ package com.happypuppy.prismcascade.render
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.TextureData
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
+import com.badlogic.gdx.utils.GdxRuntimeException
 import com.happypuppy.prismcascade.sim.ActiveEnemy
 import com.happypuppy.prismcascade.sim.ActivePickup
 import com.happypuppy.prismcascade.sim.CourseDef
-import com.happypuppy.prismcascade.sim.CourseGrid
+import com.happypuppy.prismcascade.sim.CourseRenderPlan
 import com.happypuppy.prismcascade.sim.CourseTile
 import com.happypuppy.prismcascade.sim.CrumbleStage
 import com.happypuppy.prismcascade.sim.EnemyType
@@ -19,8 +21,6 @@ import com.happypuppy.prismcascade.sim.SurfaceType
 import com.happypuppy.prismcascade.ui.GameUiPalette
 import com.happypuppy.prismcascade.ui.GameUiPrimitives
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -33,9 +33,16 @@ private class BakedChunk(
     val yEnd: Int,
 )
 
+private class RenderBandEntry(
+    val yStart: Int,
+    val yEnd: Int,
+    val isDynamic: Boolean,
+    val chunk: BakedChunk? = null,
+)
+
 private class RenderEntitySlot {
     var depth: Float = 0f
-    var kind: Int = 0 // 0=pickup, 1=enemy, 2=player, 3=prop
+    var kind: Int = 0 // 0=pickup, 1=enemy, 2=player, 3=gustFan, 4=checkpoint, 5=goalBeacon
     var index: Int = 0
     var wx: Float = 0f
     var wy: Float = 0f
@@ -46,6 +53,7 @@ class IsoCourseRenderer(
     private val sprites: PrismSprites,
 ) {
     private val chunks = mutableListOf<BakedChunk>()
+    private val renderBands = mutableListOf<RenderBandEntry>()
     private var bakedCourseIndex: Int = -1
     private var bakedHighContrast: Boolean = false
 
@@ -57,23 +65,45 @@ class IsoCourseRenderer(
     private val cLeft = Color()
     private val cRight = Color()
     private val cEdge = Color()
+    private val palTopA = Color()
+    private val palTopB = Color()
+    private val palLeft = Color()
+    private val palRight = Color()
+
+    fun hasBakedChunks(): Boolean = bakedCourseIndex != -1
+
+    fun invalidateChunks() {
+        disposeChunks()
+    }
 
     fun ensureBaked(course: CourseDef, highContrastEdges: Boolean) {
-        if (bakedCourseIndex == course.index && bakedHighContrast == highContrastEdges && chunks.isNotEmpty()) {
+        if (bakedCourseIndex == course.index && bakedHighContrast == highContrastEdges && renderBands.isNotEmpty()) {
             return
         }
         disposeChunks()
         bakedCourseIndex = course.index
         bakedHighContrast = highContrastEdges
 
+        val pal = course.palette
+        palTopA.set(Color.valueOf(pal.topLightHex))
+        palTopB.set(Color.valueOf(pal.topMidHex))
+        palLeft.set(Color.valueOf(pal.leftShadeHex))
+        palRight.set(Color.valueOf(pal.rightShadeHex))
+
         val grid = course.grid
         val skirtBaseZ = max(0f, course.minCourseZ - 2.6f)
-        val rowsPerChunk = 12
-        var y0 = 0
-        while (y0 < grid.length) {
-            val y1 = min(grid.length - 1, y0 + rowsPerChunk - 1)
-            bakeChunk(course, y0, y1, skirtBaseZ, highContrastEdges)?.let { chunks.add(it) }
-            y0 += rowsPerChunk
+        val planBands = CourseRenderPlan.buildBands(grid)
+        for (i in planBands.indices) {
+            val band = planBands[i]
+            if (band.isDynamic) {
+                renderBands.add(RenderBandEntry(band.yStart, band.yEnd, isDynamic = true, chunk = null))
+            } else {
+                val chunk = bakeChunk(course, band.yStart, band.yEnd, skirtBaseZ, highContrastEdges)
+                if (chunk != null) {
+                    chunks.add(chunk)
+                    renderBands.add(RenderBandEntry(band.yStart, band.yEnd, isDynamic = false, chunk = chunk))
+                }
+            }
         }
     }
 
@@ -110,89 +140,150 @@ class IsoCourseRenderer(
 
         val pixW = (maxAbsX - minAbsX).toInt().coerceIn(4, 2048)
         val pixH = (maxAbsY - minAbsY).toInt().coerceIn(4, 2048)
-        val pixmap = Pixmap(pixW, pixH, Pixmap.Format.RGBA8888)
-        pixmap.setColor(0f, 0f, 0f, 0f)
-        pixmap.fill()
+        val data = ManagedChunkTextureData(
+            course = course,
+            yStart = yStart,
+            yEnd = yEnd,
+            skirtBaseZ = skirtBaseZ,
+            highContrastEdges = highContrastEdges,
+            minAbsX = minAbsX,
+            minAbsY = minAbsY,
+            pixW = pixW,
+            pixH = pixH,
+        )
+        val tex = Texture(data)
+        tex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
+        return BakedChunk(minAbsX, minAbsY, tex, yStart, yEnd)
+    }
 
-        val pal = course.palette
-        val topStoneA = Color.valueOf(pal.topLightHex)
-        val topStoneB = Color.valueOf(pal.topMidHex)
-        val leftStone = Color.valueOf(pal.leftShadeHex)
-        val rightStone = Color.valueOf(pal.rightShadeHex)
+    /**
+     * Managed TextureData so libGDX automatically re-rasterizes and re-uploads baked terrain chunks
+     * whenever Android recreates the EGL context after backgrounding, without retaining CPU Pixmaps.
+     */
+    private inner class ManagedChunkTextureData(
+        private val course: CourseDef,
+        private val yStart: Int,
+        private val yEnd: Int,
+        private val skirtBaseZ: Float,
+        private val highContrastEdges: Boolean,
+        private val minAbsX: Float,
+        private val minAbsY: Float,
+        private val pixW: Int,
+        private val pixH: Int,
+    ) : TextureData {
+        private var preparedPixmap: Pixmap? = null
 
-        // Painter's order: ascending (tx + ty)
-        val minSum = yStart
-        val maxSum = (grid.width - 1) + yEnd
-        for (sum in minSum..maxSum) {
-            for (ty in yStart..yEnd) {
-                val tx = sum - ty
-                if (tx !in 0 until grid.width) continue
-                val tile = grid.getTile(tx, ty)
-                if (tile.surface == SurfaceType.VOID || tile.surface == SurfaceType.CRUMBLE || tile.baseHeight <= 0f) continue
+        override fun getType(): TextureData.TextureDataType = TextureData.TextureDataType.Pixmap
+        override fun isPrepared(): Boolean = preparedPixmap != null
+        override fun disposePixmap(): Boolean = true
+        override fun getWidth(): Int = pixW
+        override fun getHeight(): Int = pixH
+        override fun getFormat(): Pixmap.Format = Pixmap.Format.RGBA8888
+        override fun useMipMaps(): Boolean = false
+        override fun isManaged(): Boolean = true
 
-                val z00 = tile.baseHeight + tile.slopeX * -0.5f + tile.slopeY * -0.5f
-                val z10 = tile.baseHeight + tile.slopeX * 0.5f + tile.slopeY * -0.5f
-                val z11 = tile.baseHeight + tile.slopeX * 0.5f + tile.slopeY * 0.5f
-                val z01 = tile.baseHeight + tile.slopeX * -0.5f + tile.slopeY * 0.5f
-
-                // 4 corners in Pixmap coordinates (Y-down!)
-                fun pxX(wx: Float, wy: Float): Int = ((wx - wy) * IsoProjection.HALF_TILE_W - minAbsX).toInt()
-                fun pxY(wx: Float, wy: Float, wz: Float): Int {
-                    val absY = -(wx + wy) * IsoProjection.HALF_TILE_H + wz * IsoProjection.ELEV_PX
-                    return (pixH - 1 - (absY - minAbsY)).toInt()
-                }
-
-                val x00 = pxX(tx.toFloat(), ty.toFloat())
-                val y00 = pxY(tx.toFloat(), ty.toFloat(), z00)
-                val x10 = pxX(tx + 1f, ty.toFloat())
-                val y10 = pxY(tx + 1f, ty.toFloat(), z10)
-                val x11 = pxX(tx + 1f, ty + 1f)
-                val y11 = pxY(tx + 1f, ty + 1f, z11)
-                val x01 = pxX(tx.toFloat(), ty + 1f)
-                val y01 = pxY(tx.toFloat(), ty + 1f, z01)
-
-                val bx10 = x10
-                val by10 = pxY(tx + 1f, ty.toFloat(), skirtBaseZ)
-                val bx11 = x11
-                val by11 = pxY(tx + 1f, ty + 1f, skirtBaseZ)
-                val bx01 = x01
-                val by01 = pxY(tx.toFloat(), ty + 1f, skirtBaseZ)
-
-                resolveTileColors(tile, tx, ty, topStoneA, topStoneB, leftStone, rightStone, highContrastEdges)
-
-                // Left visible face (y01 -> y11 down to skirt)
-                pixmap.setColor(cLeft)
-                pixmap.fillTriangle(x01, y01, x11, y11, bx11, by11)
-                pixmap.fillTriangle(x01, y01, bx11, by11, bx01, by01)
-
-                // Right visible face (y11 -> y10 down to skirt)
-                pixmap.setColor(cRight)
-                pixmap.fillTriangle(x11, y11, x10, y10, bx10, by10)
-                pixmap.fillTriangle(x11, y11, bx10, by10, bx11, by11)
-
-                // Top face (quad split cleanly along 00 -> 11)
-                pixmap.setColor(cTop)
-                pixmap.fillTriangle(x00, y00, x10, y10, x11, y11)
-                pixmap.fillTriangle(x00, y00, x11, y11, x01, y01)
-
-                // Crisp 16-bit bevel edge lines
-                pixmap.setColor(cEdge)
-                pixmap.drawLine(x00, y00, x10, y10)
-                pixmap.drawLine(x00, y00, x01, y01)
-                pixmap.drawLine(x10, y10, x11, y11)
-                pixmap.drawLine(x01, y01, x11, y11)
-                if (highContrastEdges) {
-                    pixmap.drawLine(x01, y01, bx01, by01)
-                    pixmap.drawLine(x10, y10, bx10, by10)
-                    pixmap.drawLine(x11, y11, bx11, by11)
-                }
+        override fun prepare() {
+            if (preparedPixmap != null) return
+            val pixmap = Pixmap(pixW, pixH, Pixmap.Format.RGBA8888)
+            try {
+                rasterizeChunkPixmap(pixmap)
+                preparedPixmap = pixmap
+            } catch (t: Throwable) {
+                pixmap.dispose()
+                throw t
             }
         }
 
-        val tex = Texture(pixmap)
-        tex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
-        pixmap.dispose()
-        return BakedChunk(minAbsX, minAbsY, tex, yStart, yEnd)
+        override fun consumePixmap(): Pixmap {
+            val p = preparedPixmap ?: throw GdxRuntimeException("Call prepare() before consumePixmap()")
+            preparedPixmap = null
+            return p
+        }
+
+        override fun consumeCustomData(target: Int) {
+            throw GdxRuntimeException("This TextureData implementation does not upload data itself")
+        }
+
+        private fun rasterizeChunkPixmap(pixmap: Pixmap) {
+            val grid = course.grid
+            pixmap.setColor(0f, 0f, 0f, 0f)
+            pixmap.fill()
+
+            val pal = course.palette
+            val topStoneA = Color.valueOf(pal.topLightHex)
+            val topStoneB = Color.valueOf(pal.topMidHex)
+            val leftStone = Color.valueOf(pal.leftShadeHex)
+            val rightStone = Color.valueOf(pal.rightShadeHex)
+
+            // Painter's order: ascending (tx + ty)
+            val minSum = yStart
+            val maxSum = (grid.width - 1) + yEnd
+            for (sum in minSum..maxSum) {
+                for (ty in yStart..yEnd) {
+                    val tx = sum - ty
+                    if (tx !in 0 until grid.width) continue
+                    val tile = grid.getTile(tx, ty)
+                    if (tile.surface == SurfaceType.VOID || tile.surface == SurfaceType.CRUMBLE || tile.baseHeight <= 0f) continue
+
+                    val z00 = tile.baseHeight + tile.slopeX * -0.5f + tile.slopeY * -0.5f
+                    val z10 = tile.baseHeight + tile.slopeX * 0.5f + tile.slopeY * -0.5f
+                    val z11 = tile.baseHeight + tile.slopeX * 0.5f + tile.slopeY * 0.5f
+                    val z01 = tile.baseHeight + tile.slopeX * -0.5f + tile.slopeY * 0.5f
+
+                    // 4 corners in Pixmap coordinates (Y-down!)
+                    fun pxX(wx: Float, wy: Float): Int = ((wx - wy) * IsoProjection.HALF_TILE_W - minAbsX).toInt()
+                    fun pxY(wx: Float, wy: Float, wz: Float): Int {
+                        val absY = -(wx + wy) * IsoProjection.HALF_TILE_H + wz * IsoProjection.ELEV_PX
+                        return (pixH - 1 - (absY - minAbsY)).toInt()
+                    }
+
+                    val x00 = pxX(tx.toFloat(), ty.toFloat())
+                    val y00 = pxY(tx.toFloat(), ty.toFloat(), z00)
+                    val x10 = pxX(tx + 1f, ty.toFloat())
+                    val y10 = pxY(tx + 1f, ty.toFloat(), z10)
+                    val x11 = pxX(tx + 1f, ty + 1f)
+                    val y11 = pxY(tx + 1f, ty + 1f, z11)
+                    val x01 = pxX(tx.toFloat(), ty + 1f)
+                    val y01 = pxY(tx.toFloat(), ty + 1f, z01)
+
+                    val bx10 = x10
+                    val by10 = pxY(tx + 1f, ty.toFloat(), skirtBaseZ)
+                    val bx11 = x11
+                    val by11 = pxY(tx + 1f, ty + 1f, skirtBaseZ)
+                    val bx01 = x01
+                    val by01 = pxY(tx.toFloat(), ty + 1f, skirtBaseZ)
+
+                    resolveTileColors(tile, tx, ty, topStoneA, topStoneB, leftStone, rightStone, highContrastEdges)
+
+                    // Left visible face (y01 -> y11 down to skirt)
+                    pixmap.setColor(cLeft)
+                    pixmap.fillTriangle(x01, y01, x11, y11, bx11, by11)
+                    pixmap.fillTriangle(x01, y01, bx11, by11, bx01, by01)
+
+                    // Right visible face (y11 -> y10 down to skirt)
+                    pixmap.setColor(cRight)
+                    pixmap.fillTriangle(x11, y11, x10, y10, bx10, by10)
+                    pixmap.fillTriangle(x11, y11, bx10, by10, bx11, by11)
+
+                    // Top face (quad split cleanly along 00 -> 11)
+                    pixmap.setColor(cTop)
+                    pixmap.fillTriangle(x00, y00, x10, y10, x11, y11)
+                    pixmap.fillTriangle(x00, y00, x11, y11, x01, y01)
+
+                    // Crisp 16-bit bevel edge lines
+                    pixmap.setColor(cEdge)
+                    pixmap.drawLine(x00, y00, x10, y10)
+                    pixmap.drawLine(x00, y00, x01, y01)
+                    pixmap.drawLine(x10, y10, x11, y11)
+                    pixmap.drawLine(x01, y01, x11, y11)
+                    if (highContrastEdges) {
+                        pixmap.drawLine(x01, y01, bx01, by01)
+                        pixmap.drawLine(x10, y10, bx10, by10)
+                        pixmap.drawLine(x11, y11, bx11, by11)
+                    }
+                }
+            }
+        }
     }
 
     private fun resolveTileColors(
@@ -297,23 +388,56 @@ class IsoCourseRenderer(
         batch.setColor(0.92f, 0.94f, 0.98f, 1f)
         batch.draw(bdTex, leftX + (worldW - drawW) * 0.5f + parX, bottomY + (worldH - drawH) * 0.5f + parY, drawW, drawH)
 
-        // 2. Baked static isometric terrain chunks
+        // 2. Interleaved static chunks and dynamic crumble bands in exact painter's order
         batch.setColor(1f, 1f, 1f, 1f)
-        for (i in chunks.indices) {
-            val ch = chunks[i]
-            val sx = camCenterX + ch.minAbsX - camAbsX
-            val sy = camCenterY + ch.minAbsY - camAbsY
-            if (sx + ch.texture.width < leftX || sx > leftX + worldW || sy + ch.texture.height < bottomY || sy > bottomY + worldH) {
-                continue
+        var batchOpen = true
+        val skirtBaseZ = max(0f, course.minCourseZ - 2.6f)
+        for (i in renderBands.indices) {
+            val band = renderBands[i]
+            if (!band.isDynamic) {
+                val ch = band.chunk ?: continue
+                val sx = camCenterX + ch.minAbsX - camAbsX
+                val sy = camCenterY + ch.minAbsY - camAbsY
+                if (sx + ch.texture.width < leftX || sx > leftX + worldW || sy + ch.texture.height < bottomY || sy > bottomY + worldH) {
+                    continue
+                }
+                if (!batchOpen) {
+                    batch.begin()
+                    batch.setColor(1f, 1f, 1f, 1f)
+                    batchOpen = true
+                }
+                batch.draw(ch.texture, sx, sy)
+            } else {
+                if (batchOpen) {
+                    batch.end()
+                    batchOpen = false
+                }
+                GameUiPrimitives.enableAlphaBlend()
+                shapes.begin(ShapeRenderer.ShapeType.Filled)
+                renderDynamicRowBand(
+                    shapes = shapes,
+                    engine = engine,
+                    yStart = band.yStart,
+                    yEnd = band.yEnd,
+                    skirtBaseZ = skirtBaseZ,
+                    camWx = camWx,
+                    camWy = camWy,
+                    camWz = camWz,
+                    camCenterX = camCenterX,
+                    camCenterY = camCenterY,
+                    reducedMotion = reducedMotion,
+                )
+                shapes.end()
             }
-            batch.draw(ch.texture, sx, sy)
         }
-        batch.end()
+        if (batchOpen) {
+            batch.end()
+        }
 
-        // 3. Dynamic tiles (Crumble + Moving Platforms) + animated surface accents + shadows
+        // 3. Moving platforms + animated surface accents + shadows
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        renderDynamicTiles(shapes, engine, camWx, camWy, camWz, camCenterX, camCenterY, reducedMotion)
+        renderMovingPlatforms(shapes, engine, camWx, camWy, camWz, camCenterX, camCenterY)
         renderAnimatedSurfaceMarkers(shapes, engine, camWx, camWy, camWz, camCenterX, camCenterY, reducedMotion)
         renderShadowsAndPlumbLines(shapes, engine, camWx, camWy, camWz, camCenterX, camCenterY)
         shapes.end()
@@ -344,9 +468,12 @@ class IsoCourseRenderer(
         }
     }
 
-    private fun renderDynamicTiles(
+    private fun renderDynamicRowBand(
         shapes: ShapeRenderer,
         engine: PrismEngine,
+        yStart: Int,
+        yEnd: Int,
+        skirtBaseZ: Float,
         camWx: Float,
         camWy: Float,
         camWz: Float,
@@ -354,24 +481,40 @@ class IsoCourseRenderer(
         camCenterY: Float,
         reducedMotion: Boolean,
     ) {
-        val course = engine.currentCourse
-        val grid = course.grid
-        val skirtBaseZ = max(0f, course.minCourseZ - 2.6f)
-
-        // Crumbling tiles
-        for (ty in 0 until grid.length) {
-            for (tx in 0 until grid.width) {
-                val tile = grid.getTile(tx, ty)
-                if (tile.surface != SurfaceType.CRUMBLE) continue
+        val grid = engine.currentCourse.grid
+        val highContrast = engine.settings.highContrastEdges
+        CourseRenderPlan.forEachTileInPainterOrder(grid, yStart, yEnd) { tx, ty, tile ->
+            if (tile.surface == SurfaceType.CRUMBLE) {
                 val st = grid.getCrumbleState(tx, ty)
-                if (st != null && st.stage == CrumbleStage.COLLAPSED) continue
+                if (st != null && st.stage == CrumbleStage.COLLAPSED) return@forEachTileInPainterOrder
                 val jitterX = if (st?.stage == CrumbleStage.SHAKING && !reducedMotion) sin(engine.simTime * 55f) * 2.5f else 0f
                 val topCol = if (st?.stage == CrumbleStage.SHAKING) scratchColor.set(0.96f, 0.56f, 0.34f, 1f) else scratchColor.set(0.68f, 0.58f, 0.50f, 1f)
-                drawIsoBox(shapes, tx.toFloat(), ty.toFloat(), 1f, 1f, tile.baseHeight, skirtBaseZ, camWx, camWy, camWz, camCenterX + jitterX, camCenterY, topCol, cLeft.set(0.40f, 0.32f, 0.28f, 1f), cRight.set(0.26f, 0.20f, 0.18f, 1f))
+                drawIsoBox(
+                    shapes, tx.toFloat(), ty.toFloat(), 1f, 1f, tile.baseHeight, skirtBaseZ,
+                    camWx, camWy, camWz, camCenterX + jitterX, camCenterY,
+                    topCol, cLeft.set(0.40f, 0.32f, 0.28f, 1f), cRight.set(0.26f, 0.20f, 0.18f, 1f),
+                )
+            } else {
+                resolveTileColors(tile, tx, ty, palTopA, palTopB, palLeft, palRight, highContrast)
+                drawIsoSlopedTile(
+                    shapes, tx.toFloat(), ty.toFloat(), tile, skirtBaseZ,
+                    camWx, camWy, camWz, camCenterX, camCenterY,
+                    cTop, cLeft, cRight,
+                )
             }
         }
+    }
 
-        // Moving platforms
+    private fun renderMovingPlatforms(
+        shapes: ShapeRenderer,
+        engine: PrismEngine,
+        camWx: Float,
+        camWy: Float,
+        camWz: Float,
+        camCenterX: Float,
+        camCenterY: Float,
+    ) {
+        val grid = engine.currentCourse.grid
         for (i in grid.movingPlatforms.indices) {
             val plat = grid.movingPlatforms[i]
             val off = plat.currentOffset(engine.simTime)
@@ -396,6 +539,51 @@ class IsoCourseRenderer(
                 cRight.set(0.36f, 0.24f, 0.08f, 1f),
             )
         }
+    }
+
+    private fun drawIsoSlopedTile(
+        shapes: ShapeRenderer,
+        wx: Float,
+        wy: Float,
+        tile: CourseTile,
+        botZ: Float,
+        camWx: Float,
+        camWy: Float,
+        camWz: Float,
+        camCenterX: Float,
+        camCenterY: Float,
+        topCol: Color,
+        leftCol: Color,
+        rightCol: Color,
+    ) {
+        fun sx(x: Float, y: Float): Float = camCenterX + (x - y - (camWx - camWy)) * IsoProjection.HALF_TILE_W
+        fun sy(x: Float, y: Float, z: Float): Float = camCenterY - (x + y - (camWx + camWy)) * IsoProjection.HALF_TILE_H + (z - camWz) * IsoProjection.ELEV_PX
+
+        val z00 = tile.baseHeight + tile.slopeX * -0.5f + tile.slopeY * -0.5f
+        val z10 = tile.baseHeight + tile.slopeX * 0.5f + tile.slopeY * -0.5f
+        val z11 = tile.baseHeight + tile.slopeX * 0.5f + tile.slopeY * 0.5f
+        val z01 = tile.baseHeight + tile.slopeX * -0.5f + tile.slopeY * 0.5f
+
+        val x00 = sx(wx, wy); val y00 = sy(wx, wy, z00)
+        val x10 = sx(wx + 1f, wy); val y10 = sy(wx + 1f, wy, z10)
+        val x11 = sx(wx + 1f, wy + 1f); val y11 = sy(wx + 1f, wy + 1f, z11)
+        val x01 = sx(wx, wy + 1f); val y01 = sy(wx, wy + 1f, z01)
+
+        val bx10 = x10; val by10 = sy(wx + 1f, wy, botZ)
+        val bx11 = x11; val by11 = sy(wx + 1f, wy + 1f, botZ)
+        val bx01 = x01; val by01 = sy(wx, wy + 1f, botZ)
+
+        shapes.color = leftCol
+        shapes.triangle(x01, y01, x11, y11, bx11, by11)
+        shapes.triangle(x01, y01, bx11, by11, bx01, by01)
+
+        shapes.color = rightCol
+        shapes.triangle(x11, y11, x10, y10, bx10, by10)
+        shapes.triangle(x11, y11, bx10, by10, bx11, by11)
+
+        shapes.color = topCol
+        shapes.triangle(x00, y00, x10, y10, x11, y11)
+        shapes.triangle(x00, y00, x11, y11, x01, y01)
     }
 
     private fun drawIsoBox(
@@ -574,8 +762,15 @@ class IsoCourseRenderer(
             val f = course.gustFans[i]
             addSlot(3, i, f.originX, f.originY, f.baseZ)
         }
+        // Tall checkpoint flags & goal beacon sort with dynamic entities
+        for (i in course.checkpoints.indices) {
+            val cp = course.checkpoints[i]
+            addSlot(4, i, cp.wx, cp.wy, cp.wz)
+        }
+        val goalSample = grid.sampleSurface(course.goalX, course.goalY, engine.simTime)
+        addSlot(5, 0, course.goalX, course.goalY, goalSample.z)
 
-        // Draw static tile props (catapult plates, checkpoints, goal beacon) first
+        // Draw flat ground catapult plates before sorted vertical entities
         for (ty in 0 until grid.length) {
             for (tx in 0 until grid.width) {
                 val tile = grid.getTile(tx, ty)
@@ -588,20 +783,6 @@ class IsoCourseRenderer(
                 }
             }
         }
-        for (cp in course.checkpoints) {
-            val sx = camCenterX + (cp.wx - cp.wy - (camWx - camWy)) * IsoProjection.HALF_TILE_W
-            val sy = camCenterY - (cp.wx + cp.wy - (camWx + camWy)) * IsoProjection.HALF_TILE_H + (cp.wz - camWz) * IsoProjection.ELEV_PX
-            val active = engine.activeCheckpointIndex >= cp.index
-            batch.setColor(if (active) 0.45f else 1f, 1f, 1f, 1f)
-            batch.draw(sprites.propFlagCheckpoint, sx - 16f, sy - 4f, 32f, 36f)
-        }
-        batch.setColor(1f, 1f, 1f, 1f)
-
-        val goalSample = grid.sampleSurface(course.goalX, course.goalY, engine.simTime)
-        val gSx = camCenterX + (course.goalX - course.goalY - (camWx - camWy)) * IsoProjection.HALF_TILE_W
-        val gSy = camCenterY - (course.goalX + course.goalY - (camWx + camWy)) * IsoProjection.HALF_TILE_H + (goalSample.z - camWz) * IsoProjection.ELEV_PX
-        val bobGoal = if (reducedMotion) 0f else sin(engine.simTime * 3.5f) * 3f
-        batch.draw(sprites.propGoalBeacon, gSx - 20f, gSy + bobGoal, 40f, 40f)
 
         // Insertion sort small pool (zero GC!)
         for (i in 1 until sortCount) {
@@ -661,6 +842,17 @@ class IsoCourseRenderer(
                 3 -> {
                     batch.draw(sprites.propGustFan, sx - 18f, sy - 4f, 36f, 36f)
                 }
+                4 -> {
+                    val cp = course.checkpoints[s.index]
+                    val active = engine.activeCheckpointIndex >= cp.index
+                    batch.setColor(if (active) 0.45f else 1f, 1f, 1f, 1f)
+                    batch.draw(sprites.propFlagCheckpoint, sx - 16f, sy - 4f, 32f, 36f)
+                    batch.setColor(1f, 1f, 1f, 1f)
+                }
+                5 -> {
+                    val bobGoal = if (reducedMotion) 0f else sin(engine.simTime * 3.5f) * 3f
+                    batch.draw(sprites.propGoalBeacon, sx - 20f, sy + bobGoal, 40f, 40f)
+                }
             }
         }
     }
@@ -670,6 +862,7 @@ class IsoCourseRenderer(
             c.texture.dispose()
         }
         chunks.clear()
+        renderBands.clear()
         bakedCourseIndex = -1
     }
 

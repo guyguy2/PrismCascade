@@ -102,6 +102,48 @@ class InputControlModelsTest {
     }
 
     @Test
+    fun trackballVelocityDeadzoneIsRefreshRateIndependentAcross60HzAnd120Hz() {
+        val steer60Hz = TrackballModel.computeSteering(100f / 60f, 0f, 1f / 60f, 1.0f)
+        val steer120Hz = TrackballModel.computeSteering(100f / 120f, 0f, 1f / 120f, 1.0f)
+        assertTrue("100 u/s drag at 60Hz should steer", steer60Hz.x > 0.2f)
+        assertEquals("F4: 100 u/s drag at 120Hz must match 60Hz", steer60Hz.x, steer120Hz.x, 0.001f)
+
+        val fast60Hz = TrackballModel.computeSteering(150f / 60f, 0f, 1f / 60f, 1.0f)
+        val fast120Hz = TrackballModel.computeSteering(150f / 120f, 0f, 1f / 120f, 1.0f)
+        assertEquals("F4: 150 u/s drag at 120Hz must match 60Hz", fast60Hz.x, fast120Hz.x, 0.001f)
+    }
+
+    @Test
+    fun trackballSameFrameFlickBeforeTouchUpIsConsumedOnceAndCleared() {
+        val state = TrackballTouchState()
+        state.onTouchDown(100f, 100f)
+        state.onTouchDragged(120f, 100f)
+        state.onTouchUp()
+
+        val first = state.sampleFrame(1f / 60f, 1.0f)
+        assertTrue("F3: Same-frame flick before touchUp must produce non-zero impulse, got ${first.x}", first.x > 0.5f)
+        assertEquals("Pending dx must clear after consumption", 0f, state.pendingDx, 0.0001f)
+        assertEquals("Pending dy must clear after consumption", 0f, state.pendingDy, 0.0001f)
+
+        val second = state.sampleFrame(1f / 60f, 1.0f)
+        assertTrue("Released flick must decay monotonically", second.x < first.x && second.x > 0f)
+    }
+
+    @Test
+    fun trackballSubDeadzoneDragDoesNotAccumulateSawtoothSpike() {
+        val state = TrackballTouchState()
+        state.onTouchDown(100f, 100f)
+        // 30 u/s drag (< 48 u/s deadzone) across 10 frames at 120Hz must stay zero
+        var x = 100f
+        repeat(10) {
+            x += 30f / 120f
+            state.onTouchDragged(x, 100f)
+            val v = state.sampleFrame(1f / 120f, 1.0f)
+            assertEquals("F4: Sub-deadzone slow drag must stay zero without sawtooth spike", 0f, v.x, 0.0001f)
+        }
+    }
+
+    @Test
     fun trackballZeroDtReturnsZeroSafely() {
         val out = TrackballModel.computeSteering(25f, 10f, 0f, 1.0f)
         assertEquals(0f, out.x, 0.0001f)

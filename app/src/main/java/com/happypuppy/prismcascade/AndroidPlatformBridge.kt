@@ -5,8 +5,6 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.view.Surface
-import android.view.WindowManager
 import com.badlogic.gdx.Gdx
 import com.happypuppy.prismcascade.sim.TiltSample
 
@@ -24,9 +22,6 @@ class AndroidPlatformBridge(
     } catch (_: Throwable) {
         null
     }
-
-    private val windowManager: WindowManager? =
-        context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
 
     override fun trigger(kind: HapticKind) {
         val vib = vibrator ?: return
@@ -49,28 +44,30 @@ class AndroidPlatformBridge(
 
     fun readTiltSample(): TiltSample {
         return try {
-            val rawX = Gdx.input.accelerometerX
-            val rawY = Gdx.input.accelerometerY
-            @Suppress("DEPRECATION")
-            val rotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                context.display?.rotation ?: Surface.ROTATION_0
-            } else {
-                windowManager?.defaultDisplay?.rotation ?: Surface.ROTATION_0
-            }
-            val (adjX, adjY) = when (rotation) {
-                Surface.ROTATION_90 -> rawY to -rawX
-                Surface.ROTATION_180 -> -rawX to -rawY
-                Surface.ROTATION_270 -> -rawY to rawX
+            normalizeTilt(
+                rawX = Gdx.input.accelerometerX,
+                rawY = Gdx.input.accelerometerY,
+                rotationDegrees = Gdx.input.rotation,
+            )
+        } catch (_: Throwable) {
+            TiltSample()
+        }
+    }
+
+    companion object {
+        internal fun normalizeTilt(rawX: Float, rawY: Float, rotationDegrees: Int): TiltSample {
+            val (adjX, adjY) = when (rotationDegrees) {
+                90 -> rawY to -rawX
+                180 -> -rawX to -rawY
+                270 -> -rawY to rawX
                 else -> rawX to rawY
             }
             // Android accelerometer: tilting right yields negative X; normalize to +X = right, +Y = up
-            TiltSample(
+            return TiltSample(
                 x = (-adjX / 9.81f).coerceIn(-1f, 1f),
                 y = (-adjY / 9.81f).coerceIn(-1f, 1f),
                 available = true,
             )
-        } catch (_: Throwable) {
-            TiltSample()
         }
     }
 }

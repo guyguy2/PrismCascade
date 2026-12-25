@@ -105,12 +105,45 @@ class GauntletAndTimeBankTest {
         val events = mutableListOf<SimEvent>()
         repeat(60) { engine.stepFixed(PrismEngine.STEP, events) }
         val tBefore = engine.timeRemainingSec
+        val simTimeBefore = engine.simTime
         engine.pauseGame()
         assertEquals(GamePhase.PAUSED, engine.phase)
         repeat(120) { engine.stepFrame(PrismEngine.STEP, events) }
         assertEquals(tBefore, engine.timeRemainingSec, 0.0001f)
+        assertEquals("F6: simTime must remain frozen while PAUSED so moving platforms stay put", simTimeBefore, engine.simTime, 0.0001f)
         engine.resumeGame()
         assertEquals(GamePhase.PLAYING, engine.phase)
+    }
+
+    @Test
+    fun settingsOpenedFromPauseReturnsToPausedWithoutLosingRunStateOrAdvancingSimTime() {
+        val engine = PrismEngine()
+        engine.startGauntlet()
+        val events = mutableListOf<SimEvent>()
+        repeat(90) { engine.stepFixed(PrismEngine.STEP, events) }
+        val elapsedBefore = engine.courseElapsedSec
+        val timeBefore = engine.timeRemainingSec
+        val simTimeBefore = engine.simTime
+        val sphereXBefore = engine.sphere.wx
+
+        engine.pauseGame()
+        assertEquals(GamePhase.PAUSED, engine.phase)
+
+        engine.openSettings(fromPause = true)
+        assertEquals(GamePhase.SETTINGS, engine.phase)
+        repeat(60) { engine.stepFrame(0.05f, events) }
+        assertEquals("F6: simTime must stay frozen in Settings opened from Pause", simTimeBefore, engine.simTime, 0.0001f)
+
+        engine.returnToPauseFromSettings()
+        assertEquals("F1: Returning from Settings opened from Pause must enter PAUSED", GamePhase.PAUSED, engine.phase)
+        assertEquals(elapsedBefore, engine.courseElapsedSec, 0.0001f)
+        assertEquals(timeBefore, engine.timeRemainingSec, 0.0001f)
+        assertEquals(sphereXBefore, engine.sphere.wx, 0.0001f)
+
+        // Direct setPhase(SETTINGS) -> returnToPauseFromSettings() also transitions cleanly
+        engine.setPhase(GamePhase.SETTINGS)
+        engine.returnToPauseFromSettings()
+        assertEquals(GamePhase.PAUSED, engine.phase)
     }
 
     @Test

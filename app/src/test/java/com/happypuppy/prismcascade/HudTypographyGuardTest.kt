@@ -4,6 +4,7 @@ import com.happypuppy.prismcascade.sim.CourseCatalog
 import com.happypuppy.prismcascade.sim.SphereType
 import com.happypuppy.prismcascade.sim.profile
 import com.happypuppy.prismcascade.ui.PrismHudAndModals
+import com.happypuppy.prismcascade.ui.PrismUiControls
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertTrue
@@ -151,8 +152,8 @@ class HudTypographyGuardTest {
         assertTrue("STEERING MODE + VIRTUAL STICK ($steeringW) must leave clear gap", steeringW + 60f <= settingsInnerW - 28f)
         val highContrastW = measureTextWidth("HIGH-CONTRAST EDGES", settingsScale) + measureTextWidth("OFF", settingsScale)
         assertTrue("HIGH-CONTRAST EDGES + OFF ($highContrastW) must leave clear gap", highContrastW + 60f <= settingsInnerW - 28f)
-        assertTrue(measureTextWidth("TRACKBALL SENS", settingsScale) + 24f <= settingsInnerW - 172f - 14f)
-        assertTrue(measureTextWidth("1.8x", settingsScale) + 12f <= 68f)
+        assertTrue(measureTextWidth("TRACKBALL SENS", settingsScale) + 24f <= settingsInnerW - PrismUiControls.STEPPER_GROUP_W - 14f)
+        assertTrue(measureTextWidth("1.8x", settingsScale) + 12f <= PrismUiControls.STEPPER_GROUP_W - PrismUiControls.STEPPER_W * 2f)
         assertTrue(measureTextWidth("RECALIBRATE TILT BASELINE", settingsScale) + 24f <= settingsInnerW)
         val halfResetW = (settingsInnerW - 12f) * 0.5f
         assertTrue(measureTextWidth("CONFIRM RESET", settingsScale) + 24f <= halfResetW)

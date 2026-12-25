@@ -77,6 +77,16 @@ class R8AndEdgeToEdgeGuardTest {
             "Prism Cascade must remain offline-first with zero INTERNET permission",
             !manifestXml.contains("android.permission.INTERNET"),
         )
+        assertTrue(
+            "F12: AndroidManifest.xml must declare android:appCategory=\"game\" for Android 16 large screens",
+            manifestXml.contains("""android:appCategory="game""""),
+        )
+        assertTrue(
+            "F12: AndroidManifest.xml configChanges must include smallestScreenSize, uiMode, and density",
+            manifestXml.contains("smallestScreenSize") &&
+                manifestXml.contains("uiMode") &&
+                manifestXml.contains("density"),
+        )
 
         val buildGradle = File(appDir, "build.gradle.kts").readText()
         val targetMatch = Regex("""targetSdk\s*=\s*(\d+)""").find(buildGradle)

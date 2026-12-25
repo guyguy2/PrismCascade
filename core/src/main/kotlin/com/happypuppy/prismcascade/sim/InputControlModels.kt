@@ -8,7 +8,7 @@ import kotlin.math.hypot
  * Shared by PrismInputController (libGDX) and InputControlModelsTest (JVM).
  */
 object TrackballModel {
-    const val DEADZONE_U = 0.8f
+    const val DEADZONE_U_PER_SEC = 48f
     const val FULL_SPEED_U_PER_SEC = 260f
     const val BLEND_PREV = 0.35f
     const val BLEND_NEW = 0.85f
@@ -17,11 +17,12 @@ object TrackballModel {
 
     fun computeSteering(dx: Float, dy: Float, dt: Float, sensitivity: Float): Vec2 {
         val dist = hypot(dx, dy)
-        if (dist < DEADZONE_U || dt <= 1e-5f) return Vec2(0f, 0f)
+        if (dist <= 1e-4f || dt <= 1e-5f) return Vec2(0f, 0f)
+        val rawSpeed = dist / dt
+        if (rawSpeed <= DEADZONE_U_PER_SEC) return Vec2(0f, 0f)
         val sens = sensitivity.coerceIn(0.6f, 1.8f)
-        val effectiveDist = dist - DEADZONE_U
-        val speed = (effectiveDist / dt) * sens
-        val mag = (speed / FULL_SPEED_U_PER_SEC).coerceIn(0f, 1f)
+        val speed = (rawSpeed - DEADZONE_U_PER_SEC) * sens
+        val mag = (speed / (FULL_SPEED_U_PER_SEC - DEADZONE_U_PER_SEC)).coerceIn(0f, 1f)
         return Vec2((dx / dist) * mag, (dy / dist) * mag)
     }
 
@@ -39,6 +40,66 @@ object TrackballModel {
         val nx = impulse.x * decay
         val ny = impulse.y * decay
         return if (hypot(nx, ny) < 0.005f) Vec2(0f, 0f) else Vec2(nx, ny)
+    }
+}
+
+/**
+ * Pure-Kotlin per-pointer trackball delta buffer so same-frame flicks followed by touchUp
+ * are preserved until render() consumes them once.
+ */
+class TrackballTouchState {
+    var pointerActive: Boolean = false
+        private set
+    var prevX: Float = 0f
+        private set
+    var prevY: Float = 0f
+        private set
+    var pendingDx: Float = 0f
+        private set
+    var pendingDy: Float = 0f
+        private set
+    var impulse: Vec2 = Vec2(0f, 0f)
+        private set
+
+    fun onTouchDown(wx: Float, wy: Float) {
+        pointerActive = true
+        prevX = wx
+        prevY = wy
+        pendingDx = 0f
+        pendingDy = 0f
+    }
+
+    fun onTouchDragged(wx: Float, wy: Float) {
+        pendingDx += (wx - prevX)
+        pendingDy += (wy - prevY)
+        prevX = wx
+        prevY = wy
+    }
+
+    fun onTouchUp() {
+        // Keep pendingDx/pendingDy intact so the next sampleFrame() consumes same-frame flicks.
+        pointerActive = false
+    }
+
+    fun reset() {
+        pointerActive = false
+        pendingDx = 0f
+        pendingDy = 0f
+        impulse = Vec2(0f, 0f)
+    }
+
+    fun sampleFrame(dt: Float, sensitivity: Float): Vec2 {
+        if (pendingDx != 0f || pendingDy != 0f) {
+            val v = TrackballModel.computeSteering(pendingDx, pendingDy, dt, sensitivity)
+            if (v.x != 0f || v.y != 0f) {
+                impulse = TrackballModel.blendImpulse(impulse, v)
+            }
+            pendingDx = 0f
+            pendingDy = 0f
+        }
+        val out = impulse
+        impulse = TrackballModel.decayImpulse(impulse, dt, pointerActive)
+        return out
     }
 }
 

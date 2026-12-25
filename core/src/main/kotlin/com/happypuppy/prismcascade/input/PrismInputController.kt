@@ -11,12 +11,13 @@ import com.happypuppy.prismcascade.PlatformBridge
 import com.happypuppy.prismcascade.sim.ControlMode
 import com.happypuppy.prismcascade.sim.PulseAction
 import com.happypuppy.prismcascade.sim.TiltCalibrationModel
-import com.happypuppy.prismcascade.sim.TrackballModel
+import com.happypuppy.prismcascade.sim.TrackballTouchState
 import com.happypuppy.prismcascade.sim.Vec2
 import com.happypuppy.prismcascade.sim.VirtualStickModel
 import com.happypuppy.prismcascade.ui.GameUiPalette
 import com.happypuppy.prismcascade.ui.GameUiPrimitives
 import com.happypuppy.prismcascade.ui.HitRect
+import com.happypuppy.prismcascade.ui.PrismUiControls
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -35,13 +36,9 @@ class PrismInputController(
     private var stickKnobX: Float = 0f
     private var stickKnobY: Float = 0f
 
-    private var prevTrackX: Float = 0f
-    private var prevTrackY: Float = 0f
-    private var pendingTrackDx: Float = 0f
-    private var pendingTrackDy: Float = 0f
+    private val trackballState = TrackballTouchState()
     private var trackballActiveX: Float = 0f
     private var trackballActiveY: Float = 0f
-    private var trackballImpulse = Vec2(0f, 0f)
 
     private var recalibrateToastTimer: Float = 0f
     private var pulseTriggerFlashTimer: Float = 0f
@@ -75,14 +72,14 @@ class PrismInputController(
         leftHandedLayout = leftHandedHud
 
         val margin = 22f
-        val pulseSize = 86f
+        val pulseSize = PrismUiControls.PULSE_SIZE
         val pulseY = bottomY + maxOf(safeBottom + 16f, 34f)
         val pulseX = if (leftHandedHud) leftX + margin else leftX + worldW - margin - pulseSize
         pulseButtonRect.set(pulseX, pulseY, pulseSize, pulseSize)
 
         if (controlMode == ControlMode.TILT) {
-            val recW = 172f
-            val recH = 48f
+            val recW = PrismUiControls.RECALIBRATE_W
+            val recH = PrismUiControls.RECALIBRATE_H
             val recX = if (leftHandedHud) leftX + 16f else leftX + worldW - 16f - recW
             val recY = topHudBottomY - recH - 10f
             recalibrateButtonRect.set(recX, recY, recW, recH)
@@ -94,9 +91,7 @@ class PrismInputController(
     fun resetTouchState() {
         steerPointerId = -1
         pulsePointerId = -1
-        pendingTrackDx = 0f
-        pendingTrackDy = 0f
-        trackballImpulse = Vec2(0f, 0f)
+        trackballState.reset()
     }
 
     fun notifyPulseResult(fired: Boolean, buffered: Boolean, blockedByCooldown: Boolean) {
@@ -138,10 +133,7 @@ class PrismInputController(
         if (steerPointerId == -1 && (controlMode == ControlMode.TRACKBALL || controlMode == ControlMode.VIRTUAL_STICK)) {
             steerPointerId = pointer
             if (controlMode == ControlMode.TRACKBALL) {
-                prevTrackX = wx
-                prevTrackY = wy
-                pendingTrackDx = 0f
-                pendingTrackDy = 0f
+                trackballState.onTouchDown(wx, wy)
                 trackballActiveX = wx
                 trackballActiveY = wy
             } else {
@@ -175,10 +167,7 @@ class PrismInputController(
         if (pointer != steerPointerId) return false
         when (controlMode) {
             ControlMode.TRACKBALL -> {
-                pendingTrackDx += (wx - prevTrackX)
-                pendingTrackDy += (wy - prevTrackY)
-                prevTrackX = wx
-                prevTrackY = wy
+                trackballState.onTouchDragged(wx, wy)
                 trackballActiveX = wx
                 trackballActiveY = wy
             }
@@ -198,8 +187,7 @@ class PrismInputController(
         }
         if (pointer == steerPointerId) {
             steerPointerId = -1
-            pendingTrackDx = 0f
-            pendingTrackDy = 0f
+            trackballState.onTouchUp()
             return true
         }
         return false
@@ -238,17 +226,7 @@ class PrismInputController(
 
         return when (controlMode) {
             ControlMode.TRACKBALL -> {
-                if (pendingTrackDx != 0f || pendingTrackDy != 0f) {
-                    val v = TrackballModel.computeSteering(pendingTrackDx, pendingTrackDy, safeDt, sensitivity)
-                    if (v.x != 0f || v.y != 0f) {
-                        trackballImpulse = TrackballModel.blendImpulse(trackballImpulse, v)
-                        pendingTrackDx = 0f
-                        pendingTrackDy = 0f
-                    }
-                }
-                val out = trackballImpulse
-                trackballImpulse = TrackballModel.decayImpulse(trackballImpulse, safeDt, steerPointerId != -1)
-                out
+                trackballState.sampleFrame(safeDt, sensitivity)
             }
             ControlMode.VIRTUAL_STICK -> {
                 if (steerPointerId == -1) Vec2(0f, 0f)
@@ -373,13 +351,14 @@ class PrismInputController(
 
         // Trackball thumb spin ring
         if (controlMode == ControlMode.TRACKBALL && steerPointerId != -1 && !reducedMotion) {
-            val mag = hypot(trackballImpulse.x, trackballImpulse.y)
+            val impulse = trackballState.impulse
+            val mag = hypot(impulse.x, impulse.y)
             shapes.color = scratchColor.set(0.13f, 0.83f, 0.93f, 0.22f + 0.35f * mag)
             shapes.circle(trackballActiveX, trackballActiveY, 34f, 24)
             shapes.color = GameUiPalette.ACCENT_PRIMARY
             shapes.circle(
-                trackballActiveX + trackballImpulse.x * 20f,
-                trackballActiveY + trackballImpulse.y * 20f,
+                trackballActiveX + impulse.x * 20f,
+                trackballActiveY + impulse.y * 20f,
                 7f,
                 12,
             )

@@ -169,6 +169,27 @@ class LauncherIconAssetTest {
         }
     }
 
+    @Test
+    fun splashBrandingUsesSingleHighContrastAssetForDarkCanvas() {
+        val defaultBranding = File(resDir, "drawable-xxxhdpi/splash_branding_happy_puppy.webp")
+        val nightBranding = File(resDir, "drawable-night-xxxhdpi/splash_branding_happy_puppy.webp")
+        assertTrue("Default splash branding asset must exist", defaultBranding.exists())
+        assertFalse(
+            "F13: Redundant drawable-night-xxxhdpi splash branding must be removed after unifying to dark-canvas asset",
+            nightBranding.exists(),
+        )
+        val bytes = defaultBranding.readBytes()
+        assertTrue("Splash branding must be a valid RIFF/WEBP image", bytes.size > 1000 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" && String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP")
+        val sha256 = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        assertEquals(
+            "F13: Default splash branding must use the light-on-dark wordmark for #0B1020 canvas",
+            "8ae209d6abee553724c96cb7c361c99a2e4c26245345eb941a2712500c600d7a",
+            sha256,
+        )
+    }
+
     private fun assertOpaqueRgbPng(file: File, expectedWidth: Int, expectedHeight: Int) {
         DataInputStream(FileInputStream(file)).use { input ->
             val signature = ByteArray(8)

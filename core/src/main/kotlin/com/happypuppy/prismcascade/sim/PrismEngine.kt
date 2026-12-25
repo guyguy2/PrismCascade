@@ -54,6 +54,8 @@ class PrismEngine(
         private set
     var courseCompleteTimer: Float = 0f
         private set
+    var settingsOpenedFromPause: Boolean = false
+        private set
 
     private var accumulator: Float = 0f
     private var lastUrgentSecond: Int = -1
@@ -85,7 +87,22 @@ class PrismEngine(
     }
 
     fun setPhase(next: GamePhase) {
+        if (next != GamePhase.SETTINGS) {
+            settingsOpenedFromPause = false
+        }
         phase = next
+    }
+
+    fun openSettings(fromPause: Boolean = false) {
+        settingsOpenedFromPause = fromPause
+        phase = GamePhase.SETTINGS
+    }
+
+    fun returnToPauseFromSettings() {
+        if (phase == GamePhase.SETTINGS) {
+            settingsOpenedFromPause = false
+            phase = GamePhase.PAUSED
+        }
     }
 
     fun pauseGame() {
@@ -204,6 +221,10 @@ class PrismEngine(
         if (phase == GamePhase.COURSE_COMPLETE) {
             val dt = rawDt.coerceIn(0f, MAX_DT)
             courseCompleteTimer += dt
+            return
+        }
+
+        if (phase == GamePhase.PAUSED || (phase == GamePhase.SETTINGS && settingsOpenedFromPause)) {
             return
         }
 

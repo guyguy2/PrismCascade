@@ -148,7 +148,9 @@ class CourseGrid(
     }
 
     fun sampleSurface(wx: Float, wy: Float, simTime: Float): SurfaceSample {
-        // Check moving platforms first so platforms bridging over VOID or low ground carry the sphere cleanly.
+        var best = sampleStaticTile(wx, wy)
+
+        // Prefer whichever solid surface is higher (tie-breaking toward moving platforms so shuttles carry cleanly).
         for (i in movingPlatforms.indices) {
             val plat = movingPlatforms[i]
             val offset = plat.currentOffset(simTime)
@@ -157,24 +159,30 @@ class CourseGrid(
             val maxX = minX + plat.widthTiles
             val maxY = minY + plat.lengthTiles
             if (wx >= minX && wx < maxX && wy >= minY && wy < maxY) {
-                val vel = plat.currentVelocity(simTime)
-                return SurfaceSample(
-                    solid = true,
-                    z = plat.baseZ + offset.z,
-                    nx = 0f,
-                    ny = 0f,
-                    nz = 1f,
-                    surface = plat.surface,
-                    tx = floor(wx).toInt(),
-                    ty = floor(wy).toInt(),
-                    platformVx = vel.x,
-                    platformVy = vel.y,
-                    platformVz = vel.z,
-                    platformId = plat.id,
-                )
+                val platZ = plat.baseZ + offset.z
+                if (!best.solid || platZ >= best.z - 1e-3f) {
+                    val vel = plat.currentVelocity(simTime)
+                    best = SurfaceSample(
+                        solid = true,
+                        z = platZ,
+                        nx = 0f,
+                        ny = 0f,
+                        nz = 1f,
+                        surface = plat.surface,
+                        tx = floor(wx).toInt(),
+                        ty = floor(wy).toInt(),
+                        platformVx = vel.x,
+                        platformVy = vel.y,
+                        platformVz = vel.z,
+                        platformId = plat.id,
+                    )
+                }
             }
         }
+        return best
+    }
 
+    private fun sampleStaticTile(wx: Float, wy: Float): SurfaceSample {
         val tx = floor(wx).toInt()
         val ty = floor(wy).toInt()
         if (tx !in 0 until width || ty !in 0 until length) return SurfaceSample.EMPTY
