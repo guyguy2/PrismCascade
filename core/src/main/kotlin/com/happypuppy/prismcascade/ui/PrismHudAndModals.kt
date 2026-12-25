@@ -222,7 +222,7 @@ class PrismHudAndModals(
             batch, font, layout,
             statusStr,
             leftX + 14f, cy - 12f,
-            scale = 0.36f * fontScaleFactor,
+            scale = HUD_STATUS_TEXT_SCALE * fontScaleFactor,
             color = if (engine.sphere.hasShield) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
         )
 
@@ -347,21 +347,21 @@ class PrismHudAndModals(
             batch, font, layout,
             "SPHERE HANGAR",
             btnHangar.x + btnHangar.w * 0.5f, btnHangar.y + btnHangar.h * 0.5f,
-            scale = 0.48f * fontScaleFactor,
+            scale = TITLE_SECONDARY_BUTTON_TEXT_SCALE * fontScaleFactor,
             color = GameUiPalette.ACCENT_WARN,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "SETTINGS",
             btnSettings.x + btnSettings.w * 0.5f, btnSettings.y + btnSettings.h * 0.5f,
-            scale = 0.48f * fontScaleFactor,
+            scale = TITLE_SECONDARY_BUTTON_TEXT_SCALE * fontScaleFactor,
             color = GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "ABOUT PRISM CASCADE",
             btnAbout.x + btnAbout.w * 0.5f, btnAbout.y + btnAbout.h * 0.5f,
-            scale = 0.48f * fontScaleFactor,
+            scale = TITLE_SECONDARY_BUTTON_TEXT_SCALE * fontScaleFactor,
             color = GameUiPalette.TEXT_SECONDARY,
         )
         batch.end()
@@ -436,7 +436,7 @@ class PrismHudAndModals(
             GameUiPrimitives.drawLeftText(
                 batch, font, layout, sub,
                 r.x + 14f, r.y + r.h * 0.28f,
-                scale = 0.36f * fontScaleFactor, color = GameUiPalette.TEXT_SECONDARY,
+                scale = COURSE_SUBTITLE_TEXT_SCALE * fontScaleFactor, color = GameUiPalette.TEXT_SECONDARY,
             )
             if (unlocked) {
                 val starText = "*".repeat(stars) + "-".repeat(3 - stars)
@@ -804,10 +804,10 @@ class PrismHudAndModals(
         GameUiPrimitives.drawLeftText(batch, font, layout, "SETTINGS", btnBack.x + btnBack.w + 16f, btnBack.y + 24f, 0.64f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
 
         fun drawToggleRow(r: HitRect, label: String, on: Boolean) {
-            GameUiPrimitives.drawLeftText(batch, font, layout, label, r.x + 14f, r.y + r.h * 0.5f, 0.48f * fontScaleFactor)
+            GameUiPrimitives.drawLeftText(batch, font, layout, label, r.x + 14f, r.y + r.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor)
             GameUiPrimitives.drawRightText(
                 batch, font, layout, if (on) "ON" else "OFF",
-                r.x + r.w - 14f, r.y + r.h * 0.5f, 0.48f * fontScaleFactor,
+                r.x + r.w - 14f, r.y + r.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor,
                 if (on) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
             )
         }
@@ -820,27 +820,27 @@ class PrismHudAndModals(
             ControlMode.VIRTUAL_STICK -> "VIRTUAL STICK"
             ControlMode.TILT -> "TILT SENSOR"
         }
-        GameUiPrimitives.drawLeftText(batch, font, layout, "STEERING MODE", btnSetCtrl.x + 14f, btnSetCtrl.y + btnSetCtrl.h * 0.5f, 0.48f * fontScaleFactor)
-        GameUiPrimitives.drawRightText(batch, font, layout, ctrlLabel, btnSetCtrl.x + btnSetCtrl.w - 14f, btnSetCtrl.y + btnSetCtrl.h * 0.5f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, font, layout, "STEERING MODE", btnSetCtrl.x + 14f, btnSetCtrl.y + btnSetCtrl.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor)
+        GameUiPrimitives.drawRightText(batch, font, layout, ctrlLabel, btnSetCtrl.x + btnSetCtrl.w - 14f, btnSetCtrl.y + btnSetCtrl.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
 
         val sensY = btnSetSensMinus.y + btnSetSensMinus.h * 0.5f
-        GameUiPrimitives.drawLeftText(batch, font, layout, "TRACKBALL SENS", innerX + 14f, sensY, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawLeftText(batch, font, layout, "TRACKBALL SENS", innerX + 14f, sensY, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "-", btnSetSensMinus.x + 26f, sensY, 0.64f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
         val sensPct = (s.trackballSensitivity * 100f).roundToInt()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "${sensPct / 100}.${(sensPct % 100) / 10}x", btnSetSensMinus.x + 86f, sensY, 0.48f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "${sensPct / 100}.${(sensPct % 100) / 10}x", btnSetSensMinus.x + 86f, sensY, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "+", btnSetSensPlus.x + 26f, sensY, 0.64f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
 
         drawToggleRow(btnSetLeftHand, "LEFT-HANDED HUD", s.leftHandedHud)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RECALIBRATE TILT BASELINE", btnSetRecalibrate.x + btnSetRecalibrate.w * 0.5f, btnSetRecalibrate.y + btnSetRecalibrate.h * 0.5f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RECALIBRATE TILT BASELINE", btnSetRecalibrate.x + btnSetRecalibrate.w * 0.5f, btnSetRecalibrate.y + btnSetRecalibrate.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PULSE: HOP (MOVING) / GRIP (SLOW)", innerX + innerW * 0.5f, pulseTipY, 0.42f * fontScaleFactor, GameUiPalette.ACCENT_WARN)
         drawToggleRow(btnSetReducedMotion, "REDUCED MOTION", s.reducedMotion)
         drawToggleRow(btnSetHighContrast, "HIGH-CONTRAST EDGES", s.highContrastEdges)
 
         if (confirmingReset) {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "CANCEL", btnSetResetCancel.x + btnSetResetCancel.w * 0.5f, btnSetResetCancel.y + btnSetResetCancel.h * 0.5f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "CONFIRM RESET", btnSetReset.x + btnSetReset.w * 0.5f, btnSetReset.y + btnSetReset.h * 0.5f, 0.48f * fontScaleFactor, GameUiPalette.BG_CANVAS)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "CANCEL", btnSetResetCancel.x + btnSetResetCancel.w * 0.5f, btnSetResetCancel.y + btnSetResetCancel.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "CONFIRM RESET", btnSetReset.x + btnSetReset.w * 0.5f, btnSetReset.y + btnSetReset.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor, GameUiPalette.BG_CANVAS)
         } else {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET ALL RECORDS", btnSetReset.x + btnSetReset.w * 0.5f, btnSetReset.y + btnSetReset.h * 0.5f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_DANGER)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET ALL RECORDS", btnSetReset.x + btnSetReset.w * 0.5f, btnSetReset.y + btnSetReset.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor, GameUiPalette.ACCENT_DANGER)
         }
         batch.end()
     }
@@ -901,7 +901,7 @@ class PrismHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, "MIT License - Happy Puppy Apps", centerX, textY - 166f, 0.44f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", centerX, btnAboutPrivacy.y + 25f, 0.50f * fontScaleFactor)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, bridge.rateAppSubtitle.uppercase(), centerX, btnAboutRate.y + 25f, 0.44f * fontScaleFactor, GameUiPalette.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, bridge.rateAppSubtitle.uppercase(), centerX, btnAboutRate.y + 25f, ABOUT_RATE_BUTTON_TEXT_SCALE * fontScaleFactor, GameUiPalette.BG_CANVAS)
         batch.end()
     }
 
@@ -994,5 +994,13 @@ class PrismHudAndModals(
             }
             else -> null
         }
+    }
+
+    companion object {
+        const val HUD_STATUS_TEXT_SCALE = 0.40f
+        const val TITLE_SECONDARY_BUTTON_TEXT_SCALE = 0.50f
+        const val COURSE_SUBTITLE_TEXT_SCALE = 0.42f
+        const val SETTINGS_ROW_TEXT_SCALE = 0.50f
+        const val ABOUT_RATE_BUTTON_TEXT_SCALE = 0.50f
     }
 }
