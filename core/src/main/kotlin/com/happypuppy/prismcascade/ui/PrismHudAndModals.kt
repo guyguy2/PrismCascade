@@ -195,10 +195,7 @@ class PrismHudAndModals(
 
         GameUiPrimitives.drawButtonFilled(shapes, btnPause, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 12f)
         // Crisp pause icon (||) per icons-over-text HUD standard
-        val px = btnPause.x + btnPause.w * 0.5f
-        val py = btnPause.y + btnPause.h * 0.5f
-        GameUiPrimitives.drawRoundedRectFilled(shapes, px - 9f, py - 11f, 6f, 22f, 2f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, px + 3f, py - 11f, 6f, 22f, 2f, GameUiPalette.TEXT_PRIMARY)
+        PrismUiIcons.drawPauseIcon(shapes, btnPause.x + btnPause.w * 0.5f, btnPause.y + btnPause.h * 0.5f, GameUiPalette.TEXT_PRIMARY)
         if (btnResetCp.w > 0f) {
             GameUiPrimitives.drawButtonFilled(shapes, btnResetCp, GameUiPalette.SURFACE_HUD, GameUiPalette.BORDER_SUBTLE, 999f)
         }
@@ -298,7 +295,9 @@ class PrismHudAndModals(
         GameUiPrimitives.drawButtonFilled(shapes, btnPractice, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, btnHangar, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_WARN, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, btnSettings, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 12f)
+        PrismUiIcons.drawSettingsGearIcon(shapes, btnSettings.x + 28f, btnSettings.y + btnSettings.h * 0.5f, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.78f)
         GameUiPrimitives.drawButtonFilled(shapes, btnAbout, GameUiPalette.SURFACE_HUD, GameUiPalette.BORDER_SUBTLE, 12f)
+        PrismUiIcons.drawInfoIcon(shapes, btnAbout.x + 28f, btnAbout.y + btnAbout.h * 0.5f, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_HUD, 0.78f)
         shapes.end()
 
         batch.begin()
@@ -353,14 +352,14 @@ class PrismHudAndModals(
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "SETTINGS",
-            btnSettings.x + btnSettings.w * 0.5f, btnSettings.y + btnSettings.h * 0.5f,
+            btnSettings.x + btnSettings.w * 0.5f + 12f, btnSettings.y + btnSettings.h * 0.5f,
             scale = TITLE_SECONDARY_BUTTON_TEXT_SCALE * fontScaleFactor,
             color = GameUiPalette.TEXT_PRIMARY,
         )
         GameUiPrimitives.drawCenteredText(
             batch, font, layout,
             "ABOUT PRISM CASCADE",
-            btnAbout.x + btnAbout.w * 0.5f, btnAbout.y + btnAbout.h * 0.5f,
+            btnAbout.x + btnAbout.w * 0.5f + 10f, btnAbout.y + btnAbout.h * 0.5f,
             scale = TITLE_SECONDARY_BUTTON_TEXT_SCALE * fontScaleFactor,
             color = GameUiPalette.TEXT_SECONDARY,
         )
@@ -386,7 +385,7 @@ class PrismHudAndModals(
         val cardBottom = bottomY + safeBottom + 16f
         cardRect.set(centerX - cardW * 0.5f, cardBottom, cardW, topY - cardBottom)
 
-        btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, 96f, 48f)
+        btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, PrismUiControls.BACK_BUTTON_W, PrismUiControls.BACK_BUTTON_H)
         val listTop = btnBack.y - 18f
         val rowH = 84f
         val gap = 12f
@@ -399,6 +398,7 @@ class PrismHudAndModals(
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btnBack, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        PrismUiIcons.drawBackArrowIcon(shapes, btnBack.x + btnBack.w * 0.5f, btnBack.y + btnBack.h * 0.5f, GameUiPalette.TEXT_PRIMARY, 0.90f)
         for (i in 0 until CourseCatalog.COURSE_COUNT) {
             val c = CourseCatalog.get(i)
             val unlocked = c.number <= engine.records.highestCourseUnlocked
@@ -408,11 +408,6 @@ class PrismHudAndModals(
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "BACK",
-            btnBack.x + btnBack.w * 0.5f, btnBack.y + btnBack.h * 0.5f,
-            scale = 0.50f * fontScaleFactor,
-        )
         val heading = if (pendingCourseMode == GameMode.PRACTICE) "PRACTICE MODE" else "COURSE TIME-TRIAL"
         GameUiPrimitives.drawLeftText(
             batch, font, layout, heading,
@@ -475,7 +470,7 @@ class PrismHudAndModals(
         val cardBottom = bottomY + safeBottom + 16f
         cardRect.set(centerX - cardW * 0.5f, cardBottom, cardW, topY - cardBottom)
 
-        btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, 96f, 48f)
+        btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, PrismUiControls.BACK_BUTTON_W, PrismUiControls.BACK_BUTTON_H)
         val listTop = btnBack.y - 18f
         val rowH = 132f
         val gap = 14f
@@ -489,6 +484,7 @@ class PrismHudAndModals(
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btnBack, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        PrismUiIcons.drawBackArrowIcon(shapes, btnBack.x + btnBack.w * 0.5f, btnBack.y + btnBack.h * 0.5f, GameUiPalette.TEXT_PRIMARY, 0.90f)
         for (i in allTypes.indices) {
             val st = allTypes[i]
             val unlocked = engine.records.isSphereUnlocked(st)
@@ -516,11 +512,6 @@ class PrismHudAndModals(
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "BACK",
-            btnBack.x + btnBack.w * 0.5f, btnBack.y + btnBack.h * 0.5f,
-            scale = 0.50f * fontScaleFactor,
-        )
         GameUiPrimitives.drawLeftText(
             batch, font, layout, "SPHERE HANGAR (${engine.records.totalStars} STARS)",
             btnBack.x + btnBack.w + 14f, btnBack.y + btnBack.h * 0.5f,
@@ -619,9 +610,15 @@ class PrismHudAndModals(
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btnModalPrimary, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawButtonFilled(shapes, btnModalSecondary, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
-        if (showRecal) GameUiPrimitives.drawButtonFilled(shapes, btnModalFifth, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_PRIMARY)
+        PrismUiIcons.drawRestartIcon(shapes, btnModalSecondary.x + 30f, btnModalSecondary.y + 26f, GameUiPalette.ACCENT_PRIMARY, 0.80f)
+        if (showRecal) {
+            GameUiPrimitives.drawButtonFilled(shapes, btnModalFifth, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_PRIMARY)
+            PrismUiIcons.drawCrosshairIcon(shapes, btnModalFifth.x + 30f, btnModalFifth.y + 24f, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.78f)
+        }
         GameUiPrimitives.drawButtonFilled(shapes, btnModalTertiary, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
+        PrismUiIcons.drawSettingsGearIcon(shapes, btnModalTertiary.x + 30f, btnModalTertiary.y + 24f, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.78f)
         GameUiPrimitives.drawButtonFilled(shapes, btnModalQuaternary, GameUiPalette.SURFACE_HUD, GameUiPalette.BORDER_SUBTLE)
+        PrismUiIcons.drawHomeIcon(shapes, btnModalQuaternary.x + 30f, btnModalQuaternary.y + 24f, GameUiPalette.TEXT_SECONDARY, GameUiPalette.SURFACE_HUD, 0.78f)
         shapes.end()
 
         batch.begin()
@@ -629,10 +626,10 @@ class PrismHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, engine.currentCourse.title, centerX, cardY + cardH - 72f, 0.50f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PULSE: MOVING = HOP, SLOW = GRIP", centerX, cardY + cardH - 102f, 0.42f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", centerX, btnModalPrimary.y + 28f, 0.62f * fontScaleFactor, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESTART COURSE", centerX, btnModalSecondary.y + 26f, 0.54f * fontScaleFactor)
-        if (showRecal) GameUiPrimitives.drawCenteredText(batch, font, layout, "RECALIBRATE TILT", centerX, btnModalFifth.y + 24f, 0.50f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", centerX, btnModalTertiary.y + 24f, 0.50f * fontScaleFactor)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX, btnModalQuaternary.y + 24f, 0.50f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESTART COURSE", centerX + 10f, btnModalSecondary.y + 26f, 0.54f * fontScaleFactor)
+        if (showRecal) GameUiPrimitives.drawCenteredText(batch, font, layout, "RECALIBRATE TILT", centerX + 10f, btnModalFifth.y + 24f, 0.50f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", centerX + 10f, btnModalTertiary.y + 24f, 0.50f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX + 10f, btnModalQuaternary.y + 24f, 0.50f * fontScaleFactor, GameUiPalette.TEXT_SECONDARY)
         batch.end()
     }
 
@@ -662,6 +659,7 @@ class PrismHudAndModals(
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btnModalPrimary, GameUiPalette.ACCENT_SUCCESS)
         GameUiPrimitives.drawButtonFilled(shapes, btnModalSecondary, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
+        PrismUiIcons.drawHomeIcon(shapes, btnModalSecondary.x + 30f, btnModalSecondary.y + 25f, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.78f)
         shapes.end()
 
         batch.begin()
@@ -683,7 +681,7 @@ class PrismHudAndModals(
 
         val primaryLabel = if (engine.mode == GameMode.ARCADE_GAUNTLET) "NEXT COURSE" else "PLAY AGAIN"
         GameUiPrimitives.drawCenteredText(batch, font, layout, primaryLabel, centerX, btnModalPrimary.y + 28f, 0.60f * fontScaleFactor, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX, btnModalSecondary.y + 25f, 0.50f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX + 10f, btnModalSecondary.y + 25f, 0.50f * fontScaleFactor)
         batch.end()
     }
 
@@ -715,6 +713,7 @@ class PrismHudAndModals(
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btnModalPrimary, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawButtonFilled(shapes, btnModalSecondary, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE)
+        PrismUiIcons.drawHomeIcon(shapes, btnModalSecondary.x + 30f, btnModalSecondary.y + 25f, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.78f)
         shapes.end()
 
         batch.begin()
@@ -725,7 +724,7 @@ class PrismHudAndModals(
         val bestTag = if (engine.gauntletScore > 0 && engine.gauntletScore >= engine.records.bestGauntletScore) "NEW HIGH SCORE!" else "BEST: ${engine.records.bestGauntletScore}"
         GameUiPrimitives.drawCenteredText(batch, font, layout, bestTag, centerX, cardY + cardH - 168f, 0.48f * fontScaleFactor, GameUiPalette.ACCENT_WARN)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY AGAIN", centerX, btnModalPrimary.y + 28f, 0.60f * fontScaleFactor, GameUiPalette.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX, btnModalSecondary.y + 25f, 0.50f * fontScaleFactor)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", centerX + 10f, btnModalSecondary.y + 25f, 0.50f * fontScaleFactor)
         batch.end()
     }
 
@@ -749,7 +748,7 @@ class PrismHudAndModals(
         val cardBottom = bottomY + safeBottom + 16f
         cardRect.set(centerX - cardW * 0.5f, cardBottom, cardW, topY - cardBottom)
 
-        btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, 96f, 48f)
+        btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, PrismUiControls.BACK_BUTTON_W, PrismUiControls.BACK_BUTTON_H)
         val innerX = cardRect.x + 18f
         val innerW = cardW - 36f
         val rowH = 50f
@@ -761,8 +760,8 @@ class PrismHudAndModals(
         btnSetHaptics.set(innerX, y, innerW, rowH); y -= (rowH + 16f)
 
         btnSetCtrl.set(innerX, y, innerW, rowH); y -= (rowH + gap)
-        btnSetSensMinus.set(innerX + innerW - 172f, y, 52f, rowH)
-        btnSetSensPlus.set(innerX + innerW - 52f, y, 52f, rowH); y -= (rowH + gap)
+        btnSetSensMinus.set(innerX + innerW - 172f, y, PrismUiControls.STEPPER_W, PrismUiControls.STEPPER_H)
+        btnSetSensPlus.set(innerX + innerW - PrismUiControls.STEPPER_W, y, PrismUiControls.STEPPER_W, PrismUiControls.STEPPER_H); y -= (rowH + gap)
         btnSetLeftHand.set(innerX, y, innerW, rowH); y -= (rowH + gap)
         btnSetRecalibrate.set(innerX, y, innerW, rowH); y -= (44f + 12f)
         val pulseTipY = y + 22f
@@ -785,12 +784,20 @@ class PrismHudAndModals(
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btnBack, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        PrismUiIcons.drawBackArrowIcon(shapes, btnBack.x + btnBack.w * 0.5f, btnBack.y + btnBack.h * 0.5f, GameUiPalette.TEXT_PRIMARY, 0.90f)
         for (rect in arrayOf(btnSetSound, btnSetMusic, btnSetHaptics, btnSetCtrl, btnSetLeftHand, btnSetRecalibrate, btnSetReducedMotion, btnSetHighContrast)) {
             GameUiPrimitives.drawButtonFilled(shapes, rect, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
         }
+        PrismUiIcons.drawSpeakerIcon(shapes, btnSetSound.x + 26f, btnSetSound.y + btnSetSound.h * 0.5f, if (s.soundEnabled) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY, muted = !s.soundEnabled, scale = 0.85f)
+        PrismUiIcons.drawMusicIcon(shapes, btnSetMusic.x + 26f, btnSetMusic.y + btnSetMusic.h * 0.5f, if (s.musicEnabled) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY, muted = !s.musicEnabled, scale = 0.85f)
+        PrismUiIcons.drawHapticsIcon(shapes, btnSetHaptics.x + 26f, btnSetHaptics.y + btnSetHaptics.h * 0.5f, if (s.hapticsEnabled) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY, GameUiPalette.SURFACE_ELEVATED, muted = !s.hapticsEnabled, scale = 0.85f)
+        PrismUiIcons.drawCrosshairIcon(shapes, btnSetRecalibrate.x + 26f, btnSetRecalibrate.y + btnSetRecalibrate.h * 0.5f, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.78f)
+        PrismUiIcons.drawMotionIcon(shapes, btnSetReducedMotion.x + 26f, btnSetReducedMotion.y + btnSetReducedMotion.h * 0.5f, if (s.reducedMotion) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY, reduced = s.reducedMotion, scale = 0.85f)
         GameUiPrimitives.drawRoundedRectFilled(shapes, innerX, pulseTipY - 18f, innerW, 36f, 10f, GameUiPalette.SURFACE_HUD)
         GameUiPrimitives.drawButtonFilled(shapes, btnSetSensMinus, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_PRIMARY, 10f)
+        PrismUiIcons.drawMinusIcon(shapes, btnSetSensMinus.x + btnSetSensMinus.w * 0.5f, btnSetSensMinus.y + btnSetSensMinus.h * 0.5f, GameUiPalette.ACCENT_PRIMARY, 0.95f)
         GameUiPrimitives.drawButtonFilled(shapes, btnSetSensPlus, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_PRIMARY, 10f)
+        PrismUiIcons.drawPlusIcon(shapes, btnSetSensPlus.x + btnSetSensPlus.w * 0.5f, btnSetSensPlus.y + btnSetSensPlus.h * 0.5f, GameUiPalette.ACCENT_PRIMARY, 0.95f)
         if (confirmingReset) {
             GameUiPrimitives.drawButtonFilled(shapes, btnSetResetCancel, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.ACCENT_PRIMARY, 10f)
             GameUiPrimitives.drawButtonFilled(shapes, btnSetReset, GameUiPalette.ACCENT_DANGER, null, 10f)
@@ -800,20 +807,19 @@ class PrismHudAndModals(
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", btnBack.x + btnBack.w * 0.5f, btnBack.y + 24f, 0.50f * fontScaleFactor)
         GameUiPrimitives.drawLeftText(batch, font, layout, "SETTINGS", btnBack.x + btnBack.w + 16f, btnBack.y + 24f, 0.64f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
 
-        fun drawToggleRow(r: HitRect, label: String, on: Boolean) {
-            GameUiPrimitives.drawLeftText(batch, font, layout, label, r.x + 14f, r.y + r.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor)
+        fun drawToggleRow(r: HitRect, label: String, on: Boolean, leftOffset: Float = 14f) {
+            GameUiPrimitives.drawLeftText(batch, font, layout, label, r.x + leftOffset, r.y + r.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor)
             GameUiPrimitives.drawRightText(
                 batch, font, layout, if (on) "ON" else "OFF",
                 r.x + r.w - 14f, r.y + r.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor,
                 if (on) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY,
             )
         }
-        drawToggleRow(btnSetSound, "SOUND EFFECTS", s.soundEnabled)
-        drawToggleRow(btnSetMusic, "MUSIC", s.musicEnabled)
-        drawToggleRow(btnSetHaptics, "HAPTICS", s.hapticsEnabled)
+        drawToggleRow(btnSetSound, "SOUND EFFECTS", s.soundEnabled, leftOffset = 46f)
+        drawToggleRow(btnSetMusic, "MUSIC", s.musicEnabled, leftOffset = 46f)
+        drawToggleRow(btnSetHaptics, "HAPTICS", s.hapticsEnabled, leftOffset = 46f)
 
         val ctrlLabel = when (s.controlMode) {
             ControlMode.TRACKBALL -> "TRACKBALL"
@@ -825,15 +831,13 @@ class PrismHudAndModals(
 
         val sensY = btnSetSensMinus.y + btnSetSensMinus.h * 0.5f
         GameUiPrimitives.drawLeftText(batch, font, layout, "TRACKBALL SENS", innerX + 14f, sensY, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "-", btnSetSensMinus.x + 26f, sensY, 0.64f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
         val sensPct = (s.trackballSensitivity * 100f).roundToInt()
         GameUiPrimitives.drawCenteredText(batch, font, layout, "${sensPct / 100}.${(sensPct % 100) / 10}x", btnSetSensMinus.x + 86f, sensY, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "+", btnSetSensPlus.x + 26f, sensY, 0.64f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
 
         drawToggleRow(btnSetLeftHand, "LEFT-HANDED HUD", s.leftHandedHud)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RECALIBRATE TILT BASELINE", btnSetRecalibrate.x + btnSetRecalibrate.w * 0.5f, btnSetRecalibrate.y + btnSetRecalibrate.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RECALIBRATE TILT BASELINE", btnSetRecalibrate.x + btnSetRecalibrate.w * 0.5f + 12f, btnSetRecalibrate.y + btnSetRecalibrate.h * 0.5f, SETTINGS_ROW_TEXT_SCALE * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PULSE: HOP (MOVING) / GRIP (SLOW)", innerX + innerW * 0.5f, pulseTipY, 0.42f * fontScaleFactor, GameUiPalette.ACCENT_WARN)
-        drawToggleRow(btnSetReducedMotion, "REDUCED MOTION", s.reducedMotion)
+        drawToggleRow(btnSetReducedMotion, "REDUCED MOTION", s.reducedMotion, leftOffset = 46f)
         drawToggleRow(btnSetHighContrast, "HIGH-CONTRAST EDGES", s.highContrastEdges)
 
         if (confirmingReset) {
@@ -862,7 +866,7 @@ class PrismHudAndModals(
         val cardH = 590f
         val cardY = bottomY + maxOf(safeBottom + 24f, (worldH - cardH) * 0.5f)
         cardRect.set(centerX - cardW * 0.5f, cardY, cardW, cardH)
-        btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, 96f, 48f)
+        btnBack.set(cardRect.x + 16f, cardRect.y + cardRect.h - 60f, PrismUiControls.BACK_BUTTON_W, PrismUiControls.BACK_BUTTON_H)
         btnAboutPrivacy.set(cardRect.x + 24f, cardY + 96f, cardW - 48f, 50f)
         btnAboutRate.set(cardRect.x + 24f, cardY + 32f, cardW - 48f, 50f)
 
@@ -876,13 +880,13 @@ class PrismHudAndModals(
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btnBack, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 10f)
+        PrismUiIcons.drawBackArrowIcon(shapes, btnBack.x + btnBack.w * 0.5f, btnBack.y + btnBack.h * 0.5f, GameUiPalette.TEXT_PRIMARY, 0.90f)
         GameUiPrimitives.drawRoundedRectFilled(shapes, centerX - trustPillW * 0.5f, textY - 100f - trustPillH * 0.5f, trustPillW, trustPillH, 15f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, btnAboutPrivacy, GameUiPalette.SURFACE_ELEVATED, GameUiPalette.BORDER_SUBTLE, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, btnAboutRate, GameUiPalette.ACCENT_PRIMARY, null, 12f)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", btnBack.x + btnBack.w * 0.5f, btnBack.y + 24f, 0.50f * fontScaleFactor)
         GameUiPrimitives.drawLeftText(batch, font, layout, "ABOUT", btnBack.x + btnBack.w + 16f, btnBack.y + 24f, 0.64f * fontScaleFactor, GameUiPalette.ACCENT_PRIMARY)
 
         batch.draw(sprites.happyPuppyLogo, centerX - logoW * 0.5f, cardY + cardH - 80f - logoH, logoW, logoH)
